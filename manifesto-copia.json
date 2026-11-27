@@ -1,0 +1,32 @@
+{
+  "origem": "C:\\Users\\vchaves\\Documents\\GitHub\\bi-zootecnico",
+  "data": "2026-11-27",
+  "originais_sha256": {
+    "visao-geral.html": "66bd5a5f1d191dcb0067d24b6cc348dae70999f4c253f23e18cf6fe859dcc6b1",
+    "assets/css/app.css": "25d827d2c197678e2c1238319001822369353de152f275bf96741eba0f7649e3",
+    "assets/css/mapa-calor.css": "a522686df1fa1d0e2985d88d12f5cc5230690974b638369db3baabffad0dbccf",
+    "assets/js/config.js": "3f962000b554cd09bf6ea8af338ca3b7483b3fe288a4ef8d0b6dbc08b6f63066",
+    "assets/js/api.js": "a3806f457c5586f374168b326573ac2f80aaf8e19f3978adf9a251fd32e15000",
+    "assets/js/theme.js": "117223ac044b89aab9ff61eb4a76286fb209e56640669060140aa3f403e745d9",
+    "assets/js/mapa-calor.js": "8bd32e9f72e4630ca6a67a457f1e342618231484740723816bb4b44364f474cb",
+    "assets/js/heatmap-selects.js": "f2493a85d1142cc66959f56072b80986a84d6449cdf7cd209e3b7652206c3545",
+    "assets/js/overview-efficiency.js": "d2e23c20149d2a990a93ff749c9a9020c0a44bc04f4db22b629f55f31b8702ba",
+    "assets/img/favicon-granja.png": "71f56be758978af29197c6bf13a2103c441c90e2d64a8689a79de48ba7d46a8e",
+    "assets/img/logo-granja-brasilia-branca.png": "c3102d684ec61286b300b3aeceed11ec82eafb3dd2c5caca09d63be4d347945b",
+    "assets/vendor/geist/index.css": "593853b45876db804f55b7b1a11653dcb3687c8eac322ec8add44faeb3530b6e",
+    "assets/vendor/geist/LICENSE": "03f7731e1f962a91216320e38a5fe00a3236b19a15b486b629e65aa82010907c",
+    "assets/vendor/geist/files/geist-cyrillic-ext-wght-normal.woff2": "2317fa4bb293c9c0b110e18315d529235c47a0ddd3338cea3d8c7955e927899e",
+    "assets/vendor/geist/files/geist-cyrillic-wght-normal.woff2": "6894439694946a589d157ece003086960a6a4013d74a813dab7602efdb3d8c09",
+    "assets/vendor/geist/files/geist-latin-ext-wght-normal.woff2": "824f485b5d26e2f2da3c2b236132ece1bc8e4e43373452950bb0e40548b4313f",
+    "assets/vendor/geist/files/geist-latin-wght-normal.woff2": "19f9c92546aa300c312235e3125af1b81394d8db9a4bc4a425cd5b641d2d54e1",
+    "assets/vendor/geist/files/geist-vietnamese-wght-normal.woff2": "8fa40e5d248247735eb97a0bd593b8852440430600d6ba01364c31fe0abc1fe1",
+    "assets/vendor/echarts/echarts.min.js": "873a889da5ecf780d88ce440cebcc75b57ef405b2cf08f78f43554f864b1b2bd",
+    "assets/vendor/echarts/LICENSE": "9ef11df57e751e8c6d10d54e1855c64d316627bbe89e73326de7e3ccdb8184aa"
+  },
+  "ajustes_copia": [
+    "links relativos para relatórios originais",
+    "envoltório local para preservar retorno na cópia",
+    "index e alias",
+    "workflow estático sem publicação executada"
+  ]
+}

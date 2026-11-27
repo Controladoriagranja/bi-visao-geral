@@ -1,0 +1,6 @@
+_site/
+outputs/
+_backup_antes_restaurar/
+__pycache__/
+*.pyc
+.env

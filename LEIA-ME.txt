@@ -1,0 +1,30 @@
+BI VISÃO GERAL — CÓPIA PARA TESTE (27/11/2026)
+Entrada: index.html ou visao-geral.html. mapa-calor.html mantém o alias existente.
+Mesmos filtros, visual, autenticação, API/Worker, setores, gráficos, cores e tema.
+Eficiência de abate substitui Produtividade em Ave Nova/Real, com meta de 98%.
+As fórmulas dos demais indicadores não foram alteradas.
+
+Os relatórios dos setores continuam nos seus BIs. Ir para indicador abre
+indicador.html, que incorpora o relatório original e mantém Voltar à Visão Geral
+na pasta nova com o mesmo ano, mês, modo e período. Não duplica os outros BIs.
+A autenticação usa a sessão existente da Central, sem senhas ou credenciais de banco.
+Localhost não possui automaticamente a sessão do domínio publicado; não colocar
+token em URL, código ou arquivo para contornar isso.
+
+A Central NÃO foi alterada: a entrada atual continua apontando ao Zootécnico.
+Depois de testar/publicar, atualizar a entrada da Visão Geral para:
+https://controladoriagranja.github.io/bi-visao-geral/visao-geral.html
+Se a Central usa uma lista de URLs permitidas, incluir essa rota no mesmo cadastro.
+Novo caminho mantém o mesmo domínio GitHub Pages já permitido no Worker.
+Não é necessário alterar banco ou backend por causa da mudança de pasta.
+
+Publicação futura: Settings > Pages > Source: GitHub Actions. O workflow incluído
+segue o modelo existente, com build estático e deploy; nada foi executado/publicado.
+Código do site no diretório raiz; dependências locais em assets/, incluindo licenças.
+tools/preparar_pages.py monta _site sem carregar API nem copiar testes/outputs.
+
+Validação: rodar os testes de navegador com respostas simuladas; depois conferir
+com a sessão da Central no domínio publicado: filtros, ambos os PCPs, gráfico,
+Ir para indicador, unidade/datas e Voltar à Visão Geral. Nenhum arquivo do
+Zootécnico foi apagado ou alterado por esta cópia.
+manifesto-copia.json contém a origem e os hashes dos arquivos utilizados.
