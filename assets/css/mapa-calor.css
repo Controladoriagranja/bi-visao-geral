@@ -231,3 +231,20 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-sector[data-sector="logistica"] .heat-sector-map{grid-template-columns:1fr}
 .heat-sector[data-sector="logistica"] .heat-tile{grid-column:1!important;min-height:210px}
 @media(min-width:1700px){.heat-map:has([data-sector="logistica"]){grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Custos por fábrica, com cartões no padrão dos demais indicadores. */
+.heat-sector-stack { display:flex; flex-direction:column; gap:12px; min-width:0; align-self:start; }
+.heat-sector-stack>.heat-sector { width:100%; box-sizing:border-box; }
+.heat-factory { align-self:start; }
+.heat-factory>header { min-height:0; padding:10px 8px; }
+.heat-factory>.heat-sector-map { display:block; }
+.heat-cost-plant+ .heat-cost-plant { margin-top:12px; }
+.heat-cost-plant h4 { font-size:12px; margin:4px 5px 8px; font-weight:600; }
+.heat-cost-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.heat-factory .heat-cost-grid .heat-cost { grid-column:auto; min-height:150px; aspect-ratio:1; padding:12px 9px; justify-content:flex-start; background:var(--muted,#f1ede8); color:var(--foreground,#201b1c); text-decoration:none; border:1px solid var(--border,#e6dfda); }
+.heat-factory .heat-cost-grid .heat-cost:first-child { grid-column:1/-1; aspect-ratio:auto; min-height:150px; }
+.heat-factory .heat-cost:hover { border-color:#7a1726; }
+.heat-factory .heat-cost:focus-visible { outline:2px solid #7a1726; outline-offset:-3px; }
+.heat-factory .heat-cost .heat-value { font-size:clamp(22px,23cqw,36px)!important; white-space:nowrap; }
+.heat-factory .heat-cost .heat-value small { font-size:11px; }
+.heat-factory .heat-cost .heat-target { margin-top:auto; }
