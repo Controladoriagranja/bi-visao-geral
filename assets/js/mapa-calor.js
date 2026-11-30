@@ -13,7 +13,7 @@ function renderFactoryCosts(){
  const map=document.createElement('div');map.className='heat-sector-map';
  for(const cost of costs){
   const plant=document.createElement('section');plant.className='heat-cost-plant';plant.dataset.plant=cost.planta_codigo;
-  const name=document.createElement('h4');name.textContent=cost.nome;plant.append(name);
+  const name=document.createElement('h4');name.textContent=cost.nome+(cost.ano&&cost.mes?' · '+String(cost.mes).padStart(2,'0')+'/'+cost.ano:'');plant.append(name);
   const tiles=document.createElement('div');tiles.className='heat-cost-grid';
   const q=new URLSearchParams({planta_codigo:cost.planta_codigo});if(cost.ano)q.set('ano',cost.ano);if(cost.mes)q.set('mes',cost.mes);
   for(const [key,label] of [['custo_kg','Matéria-prima'],['gastos_operacionais_kg','Gastos operacionais'],['frete_kg','Frete']]){

@@ -238,13 +238,14 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-factory { align-self:start; }
 .heat-factory>header { min-height:0; padding:10px 8px; }
 .heat-factory>.heat-sector-map { display:block; }
-.heat-cost-plant+ .heat-cost-plant { margin-top:12px; }
-.heat-cost-plant h4 { font-size:12px; margin:4px 5px 8px; font-weight:600; }
-.heat-cost-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
-.heat-factory .heat-cost-grid .heat-cost { grid-column:auto; min-height:150px; aspect-ratio:1; padding:12px 9px; justify-content:flex-start; background:var(--muted,#f1ede8); color:var(--foreground,#201b1c); text-decoration:none; border:1px solid var(--border,#e6dfda); }
-.heat-factory .heat-cost-grid .heat-cost:first-child { grid-column:1/-1; aspect-ratio:auto; min-height:150px; }
+.heat-cost-plant+ .heat-cost-plant { margin-top:9px; }
+.heat-cost-plant h4 { font-size:11px; margin:3px 3px 6px; font-weight:600; }
+.heat-cost-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.heat-factory .heat-cost-grid .heat-cost { grid-column:auto; min-height:92px; aspect-ratio:1; padding:8px 6px; justify-content:flex-start; background:var(--muted,#f1ede8); color:var(--foreground,#201b1c); text-decoration:none; border:1px solid var(--border,#e6dfda); }
+.heat-factory .heat-cost-grid .heat-cost:first-child { grid-column:auto; min-height:92px; }
 .heat-factory .heat-cost:hover { border-color:#7a1726; }
 .heat-factory .heat-cost:focus-visible { outline:2px solid #7a1726; outline-offset:-3px; }
-.heat-factory .heat-cost .heat-value { font-size:clamp(22px,23cqw,36px)!important; white-space:nowrap; }
-.heat-factory .heat-cost .heat-value small { font-size:11px; }
-.heat-factory .heat-cost .heat-target { margin-top:auto; }
+.heat-factory .heat-cost-grid .heat-cost .heat-value { font-size:clamp(16px,22cqw,22px)!important; white-space:nowrap; letter-spacing:-.5px!important; }
+.heat-factory .heat-cost-grid .heat-cost h3 { font-size:10px; min-height:26px; margin-bottom:3px; }
+.heat-factory .heat-cost .heat-value small { font-size:10px; }
+.heat-factory .heat-cost .heat-target { display:none; }
