@@ -22,7 +22,7 @@ function renderFactoryCosts(){
    const value=document.createElement('div');value.className='heat-value';value.textContent=cost[key]==null?'—':'R$ '+number(cost[key],2);
    const unit=document.createElement('small');unit.textContent='/kg';value.append(unit);
    const reference=document.createElement('p');reference.className='heat-target';reference.textContent=cost.ano&&cost.mes?'Referência: '+String(cost.mes).padStart(2,'0')+'/'+cost.ano:'Sem mês disponível';
-   tile.append(title,value,reference);tile.href='https://controladoriagranja.github.io/bi-fabrica-racao/custo-producao.html?'+q;
+   tile.append(title,value,reference);tile.href=OverviewNavigation.link('https://controladoriagranja.github.io/bi-fabrica-racao/custo-producao.html?'+q);
    tile.title=cost.nome+' · '+label+' dividido pela produção em kg · último mês disponível';tiles.append(tile);
   }
   plant.append(tiles);map.append(plant);
