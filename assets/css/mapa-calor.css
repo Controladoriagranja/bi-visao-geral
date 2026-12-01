@@ -253,3 +253,5 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 /* Fecha a coluna na mesma linha de base dos demais setores. */
 .heat-sector-stack { align-self:stretch; }
 .heat-sector-stack>.heat-factory { flex:1; align-self:stretch; }
+
+.heat-mixing{margin-top:12px}.heat-mixing>.heat-tile{width:100%;box-sizing:border-box;min-height:115px;aspect-ratio:auto;font:inherit;cursor:pointer;text-align:left}.heat-mixing .heat-value{font-size:24px!important}.heat-mixing-source{font-size:10px;margin:5px 3px;color:var(--muted-foreground,#777)}

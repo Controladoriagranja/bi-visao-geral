@@ -27,6 +27,8 @@ function renderFactoryCosts(){
   }
   plant.append(tiles);map.append(plant);
  }
+ const selected=payload.periodos.find(p=>p.chave===$('heatPeriod').value);
+ if(selected)OverviewMixing.mount(map,{key:selected.chave,label:selected.rotulo,mode,cutoff:payload.fim});
  panel.append(header,map);
  const logistics=$('heatMap').querySelector('[data-sector="logistica"]');
  if(logistics){const column=document.createElement('div');column.className='heat-sector-stack';logistics.replaceWith(column);column.append(logistics,panel);}
