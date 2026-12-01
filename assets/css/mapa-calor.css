@@ -268,9 +268,16 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-factory .heat-mixing>.heat-tile .heat-target,.heat-factory .heat-mixing>.heat-tile .heat-situation{font-size:9px;margin:0;line-height:1.3}
 .heat-factory .heat-mixing>.heat-tile .heat-target{margin-top:auto}
 .heat-factory .heat-mixing>.heat-tile:focus-visible{outline:2px solid #7a1726;outline-offset:-3px}
+.heat-factory .heat-mixing>.heat-tile{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-items:center;column-gap:8px;row-gap:2px}
+.heat-factory .heat-mixing>.heat-tile h3{grid-column:1/-1;margin:0;line-height:1.3}
+.heat-factory .heat-mixing>.heat-tile .heat-value{align-self:center}
+.heat-factory .heat-mixing>.heat-tile .heat-target{margin:0;align-self:center;white-space:nowrap}
+.heat-factory .heat-mixing>.heat-tile .heat-situation{grid-column:1/-1;line-height:1.3}
 @media(min-width:1001px){
  .heat-map:has(.heat-sector-stack){grid-template-columns:repeat(5,minmax(0,1fr))}
  .heat-sector-stack{contain:size;min-height:0}
  .heat-sector-stack>.heat-sector[data-sector="logistica"]{flex:none}
+ .heat-sector[data-sector="logistica"] .heat-sector-map .heat-tile{min-height:185px;height:185px}
+ .heat-factory>header{padding:8px 7px}
  .heat-factory>.heat-sector-map{grid-template-rows:repeat(3,minmax(0,1fr))}
 }

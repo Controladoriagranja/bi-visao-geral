@@ -43,18 +43,20 @@ const root=path.resolve(__dirname,'..');
    await page.setViewportSize({width,height:1000});
    await page.evaluate(()=>{
     const tile=()=>'<article class="heat-tile verde"><h3>Indicador</h3><div class="heat-value">99,00</div><p class="heat-target">Referência</p></article>';
-    const sector=(id,tiles)=>'<section class="heat-sector" data-sector="'+id+'"><header><h3>'+id+'</h3></header><div class="heat-sector-map">'+tiles+'</div></section>';
-    const cost=name=>'<section class="heat-cost-plant"><h4>'+name+'</h4><div class="heat-cost-grid"><a class="heat-tile heat-cost"><h3>Custo total</h3><div class="heat-value">R$ 1,75</div></a></div></section>';
-    const host=document.getElementById('host');host.style.width='auto';host.innerHTML='<div class="heat-map">'+sector('matrizes',tile()+tile())+sector('producao_frango',tile().repeat(5))+sector('pcp_10',tile().repeat(6))+sector('pcp_111',tile().repeat(6))+'<div class="heat-sector-stack">'+sector('logistica',tile())+'<section class="heat-sector heat-factory"><header><h3>Fábrica de Ração</h3></header><div class="heat-sector-map" id="factory">'+cost('Igaratinga')+cost('Salomé')+'</div></section></div></div>';
+    const sector=(id,tiles)=>'<section class="heat-sector" data-sector="'+id+'"><header><h3>'+id+'</h3><p>Dados do período selecionado · 11/2026</p></header><div class="heat-sector-map">'+tiles+'</div></section>';
+    const cost=name=>'<section class="heat-cost-plant"><h4>Fábrica Ração '+name+' · 10/2026</h4><div class="heat-cost-grid"><a class="heat-tile heat-cost"><h3>Custo total</h3><div class="heat-value">R$ 1,75<small>/kg</small></div></a></div></section>';
+    const host=document.getElementById('host');host.style.width='auto';host.innerHTML='<div class="heat-map">'+sector('matrizes',tile()+tile())+sector('producao_frango',tile().repeat(5))+sector('pcp_10',tile().repeat(6))+sector('pcp_111',tile().repeat(6))+'<div class="heat-sector-stack">'+sector('logistica',tile())+'<section class="heat-sector heat-factory"><header><h3>Fábrica de Ração</h3><p>Custo total por kg · Último mês disponível por fábrica</p></header><div class="heat-sector-map" id="factory">'+cost('Igaratinga')+cost('Salomé')+'</div></section></div></div>';
     OverviewMixing.mount(document.getElementById('factory'),{key:'2026-11-01',label:'Novembro/2026',mode:'corrente',cutoff:'2026-11-26'});
    });
    const sizes=await page.evaluate(()=>{
-    const bounds=n=>n.getBoundingClientRect();return {cards:[...document.querySelectorAll('.heat-factory .heat-tile')].map(n=>bounds(n).height),bottom:bounds(document.querySelector('.heat-sector-stack')).bottom,left:bounds(document.querySelector('[data-sector=pcp_10]')).bottom,overflow:document.documentElement.scrollWidth>innerWidth+1};
+    const bounds=n=>n.getBoundingClientRect();return {cards:[...document.querySelectorAll('.heat-factory .heat-tile')].map(n=>bounds(n).height),bottom:bounds(document.querySelector('.heat-sector-stack')).bottom,left:bounds(document.querySelector('[data-sector=pcp_10]')).bottom,otifBottom:bounds(document.querySelector('[data-sector=logistica] .heat-tile')).bottom,firstBottom:bounds(document.querySelector('[data-sector=producao_frango] .heat-tile')).bottom,clipped:[...document.querySelectorAll('.heat-factory .heat-tile')].some(n=>[...n.children].some(c=>bounds(c).bottom>bounds(n).bottom+1)),overflow:document.documentElement.scrollWidth>innerWidth+1};
    });
    assert.ok(Math.max(...sizes.cards)-Math.min(...sizes.cards)<2,JSON.stringify({width,...sizes}));
-   if(width>=1001)assert.ok(Math.abs(sizes.bottom-sizes.left)<2,JSON.stringify({width,...sizes}));
+   if(width>=1001){assert.ok(Math.abs(sizes.bottom-sizes.left)<2,JSON.stringify({width,...sizes}));assert.ok(Math.abs(sizes.otifBottom-sizes.firstBottom)<2,JSON.stringify({width,...sizes}));}
+   assert.equal(sizes.clipped,false,JSON.stringify({width,...sizes}));
    assert.equal(sizes.overflow,false);
    await page.screenshot({path:path.join(root,`outputs/mistura-layout-${width}.png`),fullPage:true});
+   if(width===1440)await page.locator('.heat-sector-stack').screenshot({path:path.join(root,'outputs/mistura-coluna.png')});
   }
   await page.setContent(fs.readFileSync(path.join(root,'indicador.html'),'utf8').replace(/<script[^>]*><\/script>/g,''));
   await page.evaluate(url=>history.replaceState({},'',url),wrapper.href);
