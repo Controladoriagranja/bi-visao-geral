@@ -255,3 +255,22 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-sector-stack>.heat-factory { flex:1; align-self:stretch; }
 
 .heat-mixing{margin-top:12px}.heat-mixing>.heat-tile{width:100%;box-sizing:border-box;min-height:115px;aspect-ratio:auto;font:inherit;cursor:pointer;text-align:left}.heat-mixing .heat-value{font-size:24px!important}.heat-mixing-source{font-size:10px;margin:5px 3px;color:var(--muted-foreground,#777)}
+
+/* Três cartões iguais ocupam o espaço restante abaixo da Logística. */
+.heat-factory{display:flex;flex-direction:column;min-height:0}
+.heat-factory>.heat-sector-map{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(110px,1fr));gap:8px;flex:1;min-height:0}
+.heat-factory .heat-cost-plant,.heat-factory .heat-mixing{display:grid;grid-template-rows:18px minmax(0,1fr);gap:3px;margin:0;min-height:0}
+.heat-factory .heat-cost-plant h4,.heat-factory .heat-mixing-source{font-size:10px;line-height:15px;margin:0 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.heat-factory .heat-cost-grid{display:flex;min-height:0}
+.heat-factory .heat-cost-grid>.heat-cost,.heat-factory .heat-cost-grid>.heat-cost:first-child,.heat-factory .heat-mixing>.heat-tile{width:100%;height:100%;min-height:0;padding:8px 6px;gap:3px;border:1px solid var(--border,#e6dfda);border-radius:5px;justify-content:flex-start}
+.heat-factory .heat-mixing>.heat-tile h3,.heat-factory .heat-cost-grid .heat-cost h3{font-size:11px;min-height:0;margin:0 0 4px}
+.heat-factory .heat-mixing>.heat-tile .heat-value,.heat-factory .heat-cost-grid .heat-cost .heat-value{font-size:22px!important;letter-spacing:-.5px!important;line-height:1.15}
+.heat-factory .heat-mixing>.heat-tile .heat-target,.heat-factory .heat-mixing>.heat-tile .heat-situation{font-size:9px;margin:0;line-height:1.3}
+.heat-factory .heat-mixing>.heat-tile .heat-target{margin-top:auto}
+.heat-factory .heat-mixing>.heat-tile:focus-visible{outline:2px solid #7a1726;outline-offset:-3px}
+@media(min-width:1001px){
+ .heat-map:has(.heat-sector-stack){grid-template-columns:repeat(5,minmax(0,1fr))}
+ .heat-sector-stack{contain:size;min-height:0}
+ .heat-sector-stack>.heat-sector[data-sector="logistica"]{flex:none}
+ .heat-factory>.heat-sector-map{grid-template-rows:repeat(3,minmax(0,1fr))}
+}

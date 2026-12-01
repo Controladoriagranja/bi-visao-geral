@@ -78,6 +78,16 @@ Filtros de mês, semana e dia mantêm o recorte de dados da API, limitado a D−
 
 ## Navegação e retorno
 
+### Eficiência de Mistura
+
+Terceiro card dentro de Fábrica de Ração, depois dos custos de Igaratinga e Salomé. Usa a mesma população e fórmula da tela Eficiência de Mistura, sem atribuir o resultado aos dois cards de custo. Verde a partir de 99%, amarelo de 97% até abaixo de 99%, laranja de 95% até abaixo de 97%, vermelho abaixo de 95%. Os limites são aplicados antes do arredondamento. Sem ordens: sem dados.
+
+Para o carregamento leve, instalar pela rotina existente a view de leitura em `sql/eficiencia_mistura_diaria_bi.sql`. Ela retorna somente contagens diárias de ordens aprovadas, reprovadas e sem base. O card e o histórico calculam soma de aprovadas / soma de ordens × 100; não fazem média de percentuais diários. A API do Portal deve expor a view no endpoint `/api/portal/fabrica_racao/dados/eficiencia_mistura_diaria_bi`, com a permissão já existente do módulo.
+
+O frontend inicia essa consulta junto com a carga principal e reutiliza os dados por até dois minutos na mesma sessão. Sem a view (404), mantém compatibilidade usando a consulta detalhada anterior, que é mais lenta por baixar todas as ordens com ingredientes. Nenhuma instalação no banco é executada pelos arquivos estáticos. A implantação SQL ainda é necessária para eliminar essa carga detalhada. Não publicar somente o HTML: incluir os scripts, CSS e a view no processo de implantação apropriado.
+
+Validação local: `node tests/overview-mixing.cjs` confere contagens, cores, consulta compacta, histórico, retorno e dimensões dos três cards em desktop, tablet e celular usando dados simulados.
+
 Ao clicar em um card, abre-se o gráfico existente. **Ir para indicador** abre o relatório do setor dentro de `indicador.html`.
 
 O botão **Voltar à Visão Geral** restaura modo, ano, mês e período selecionados. Na eficiência, o destino é `BI-PCP/index.html?relatorio=g5`, com a unidade e as datas correspondentes.

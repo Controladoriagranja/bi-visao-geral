@@ -15,12 +15,15 @@ const root=path.resolve(__dirname,'..');
    const row=(day,approved)=>({data_producao:day,ingredientes:[{desvio:{value:approved?0:4,status:approved?'within':'outside'}}]});
    const rows=[row('2026-11-01',true),row('2026-11-02',false),row('2026-11-02',false)];
    window.ProducaoFormulaData={...D,load:async()=>({rows,assertSession(){}})};
+   window.getPortalToken=()=> 'synthetic-only';window.compactCalls=0;
+   window.apiGet=async()=>{window.compactCalls++;return {esquema:'fabrica_racao',tabela:'eficiencia_mistura_diaria_bi',pagina:1,tamanho:500,total:2,total_paginas:1,dados:[{contrato:'eficiencia-mistura-diaria-v1',versao_dados:'fixture',data_producao:'2026-11-01',totalOrders:1,approvedOrders:1,rejectedOrders:0,unavailableOrders:0},{contrato:'eficiencia-mistura-diaria-v1',versao_dados:'fixture',data_producao:'2026-11-02',totalOrders:2,approvedOrders:0,rejectedOrders:2,unavailableOrders:0}]};};
    M.mount(document.getElementById('host'),{key:'2026-11-01',label:'Novembro/2026',mode:'corrente',cutoff:'2026-11-26'});
    return {colors:[100,99,98.99,97,96.99,95,94.99,2.54,0,null].map(M.grade),ratio:M.summary(rows,{inicio:'2026-11-01',fim:'2026-11-26'}).value,months:M.history(rows,'2026-11-01','corrente','2026-11-26')};
   });
   assert.deepEqual(results.colors,['verde','verde','amarelo','amarelo','laranja','laranja','vermelho','vermelho','vermelho','sem-dados']);
   assert.ok(Math.abs(results.ratio-100/3)<1e-10);assert.equal(results.months.length,12);assert.equal(results.months[0].value,null);
   const tile=page.locator('[data-metric=eficiencia_mistura]');await tile.click();await page.locator('dialog[open] canvas').waitFor();
+  assert.equal(await page.evaluate(()=>window.compactCalls),1);
   assert.match(await tile.getAttribute('class'),/vermelho/);assert.match(await tile.textContent(),/33,33%/);
   const wrapper=new URL(await page.locator('dialog a').getAttribute('href'),page.url()),dest=new URL(wrapper.searchParams.get('destino'));
   assert.equal(dest.pathname,'/bi-fabrica-racao/producao-formula-realizado.html');assert.equal(dest.searchParams.get('data_fim'),'2026-11-26');
@@ -28,6 +31,31 @@ const root=path.resolve(__dirname,'..');
   await page.waitForTimeout(500);
   await page.screenshot({path:path.join(root,'outputs/mistura-mobile.png'),fullPage:true});
   await page.locator('dialog button').click();await page.locator('dialog').waitFor({state:'detached'});
+  const validation=await page.evaluate(async()=>{
+   const answer=await apiGet();const options={token:getPortalToken,get:async()=>answer};
+   const compact=await OverviewMixing.compact(options);
+   const ratio=OverviewMixing.summary(compact.rows,{inicio:'2026-11-01',fim:'2026-11-26'}).value;
+   let rejected=false;try{await OverviewMixing.compact({...options,get:async()=>({...answer,total:3})});}catch{rejected=true;}
+   let sessionRejected=false,current='one';try{await OverviewMixing.compact({token:()=>current,get:async()=>{current='two';return answer;}});}catch{sessionRejected=true;}
+   return {ratio,rejected,sessionRejected};
+  });assert.ok(Math.abs(validation.ratio-100/3)<1e-10);assert.equal(validation.rejected,true);assert.equal(validation.sessionRejected,true);
+  for(const width of [1800,1440,1100,768,390]){
+   await page.setViewportSize({width,height:1000});
+   await page.evaluate(()=>{
+    const tile=()=>'<article class="heat-tile verde"><h3>Indicador</h3><div class="heat-value">99,00</div><p class="heat-target">Referência</p></article>';
+    const sector=(id,tiles)=>'<section class="heat-sector" data-sector="'+id+'"><header><h3>'+id+'</h3></header><div class="heat-sector-map">'+tiles+'</div></section>';
+    const cost=name=>'<section class="heat-cost-plant"><h4>'+name+'</h4><div class="heat-cost-grid"><a class="heat-tile heat-cost"><h3>Custo total</h3><div class="heat-value">R$ 1,75</div></a></div></section>';
+    const host=document.getElementById('host');host.style.width='auto';host.innerHTML='<div class="heat-map">'+sector('matrizes',tile()+tile())+sector('producao_frango',tile().repeat(5))+sector('pcp_10',tile().repeat(6))+sector('pcp_111',tile().repeat(6))+'<div class="heat-sector-stack">'+sector('logistica',tile())+'<section class="heat-sector heat-factory"><header><h3>Fábrica de Ração</h3></header><div class="heat-sector-map" id="factory">'+cost('Igaratinga')+cost('Salomé')+'</div></section></div></div>';
+    OverviewMixing.mount(document.getElementById('factory'),{key:'2026-11-01',label:'Novembro/2026',mode:'corrente',cutoff:'2026-11-26'});
+   });
+   const sizes=await page.evaluate(()=>{
+    const bounds=n=>n.getBoundingClientRect();return {cards:[...document.querySelectorAll('.heat-factory .heat-tile')].map(n=>bounds(n).height),bottom:bounds(document.querySelector('.heat-sector-stack')).bottom,left:bounds(document.querySelector('[data-sector=pcp_10]')).bottom,overflow:document.documentElement.scrollWidth>innerWidth+1};
+   });
+   assert.ok(Math.max(...sizes.cards)-Math.min(...sizes.cards)<2,JSON.stringify({width,...sizes}));
+   if(width>=1001)assert.ok(Math.abs(sizes.bottom-sizes.left)<2,JSON.stringify({width,...sizes}));
+   assert.equal(sizes.overflow,false);
+   await page.screenshot({path:path.join(root,`outputs/mistura-layout-${width}.png`),fullPage:true});
+  }
   await page.setContent(fs.readFileSync(path.join(root,'indicador.html'),'utf8').replace(/<script[^>]*><\/script>/g,''));
   await page.evaluate(url=>history.replaceState({},'',url),wrapper.href);
   await page.addScriptTag({content:fs.readFileSync(path.join(root,'assets/js/overview-indicator.js'),'utf8')});

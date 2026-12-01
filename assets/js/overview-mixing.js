@@ -11,10 +11,45 @@ window.OverviewMixing=(()=>{
   else if(mode==='semana'){d.setUTCDate(d.getUTCDate()+6);end=d.toISOString().slice(0,10);}
   return {inicio:key,fim:cutoff&&cutoff<end?cutoff:end};
  }
- function summary(rows,period){return D().summary(rows.filter(r=>r.data_producao>=period.inicio&&r.data_producao<=period.fim)).eficiencia_mistura;}
+ function summary(rows,period){
+  const selected=rows.filter(r=>r.data_producao>=period.inicio&&r.data_producao<=period.fim);
+  if(rows.some(r=>r.totalOrders!==undefined)){
+   const result={totalOrders:0,approvedOrders:0,rejectedOrders:0,unavailableOrders:0};
+   for(const row of selected)for(const key of Object.keys(result))result[key]+=row[key];
+   return {...result,value:result.totalOrders?result.approvedOrders/result.totalOrders*100:null};
+  }
+  return D().summary(selected).eficiencia_mistura;
+ }
+ async function compact({get=apiGet,token=getPortalToken}={}){
+  const session=token(),table='eficiencia_mistura_diaria_bi',rows=[],seen=new Set();
+  if(!session)throw Error('Abra o relatório pela Central.');
+  const assertSession=()=>{if(token()!==session)throw Object.assign(Error('A sessão foi alterada.'),{code:'SESSION_CHANGED'});};
+  let total,pages=1,version;
+  for(let page=1;page<=pages;page++){
+   const response=await get('/api/portal/fabrica_racao/dados/'+table,{pagina:page,tamanho:500});assertSession();
+   if(response?.esquema!=='fabrica_racao'||response.tabela!==table||response.pagina!==page||response.tamanho!==500||!Number.isSafeInteger(response.total)||response.total<0||response.total>100000||response.total_paginas!==Math.ceil(response.total/500)||!Array.isArray(response.dados)||response.dados.length!==Math.max(0,Math.min(500,response.total-(page-1)*500))||total!==undefined&&total!==response.total)throw Error('Resumo de mistura incompleto.');
+   total=response.total;pages=response.total_paginas;
+   for(const row of response.dados){
+    const day=row.data_producao;
+    if(row.contrato!=='eficiencia-mistura-diaria-v1'||!row.versao_dados||version&&version!==row.versao_dados||!/^\d{4}-\d{2}-\d{2}$/.test(day)||Number.isNaN(Date.parse(day+'T12:00:00Z'))||new Date(day+'T12:00:00Z').toISOString().slice(0,10)!==day||seen.has(day))throw Error('Resumo de mistura incompatível ou alterado durante a consulta.');
+    version=row.versao_dados;seen.add(day);
+    const values={};for(const key of ['totalOrders','approvedOrders','rejectedOrders','unavailableOrders']){
+     const raw=row[key],value=typeof raw==='number'?raw:typeof raw==='string'&&/^\d+$/.test(raw)?Number(raw):NaN;
+     if(!Number.isSafeInteger(value)||value<0)throw Error('Contagem de mistura inválida.');values[key]=value;
+    }
+    if(values.totalOrders!==values.approvedOrders+values.rejectedOrders+values.unavailableOrders)throw Error('Contagens da mistura não conferem.');
+    rows.push({data_producao:day,...values});
+   }
+  }
+  return {rows,assertSession};
+ }
  async function load(){
   if(snapshot){snapshot.assertSession();if(Date.now()-loadedAt<120000)return snapshot;snapshot=null;}
-  if(!pending)pending=D().load().then(value=>{snapshot=value;loadedAt=Date.now();return value;}).finally(()=>{pending=null;});
+  if(!pending)pending=compact().catch(error=>{
+   // Compatibilidade até instalar a view resumida. Demais falhas não são mascaradas.
+   if(error.status!==404)throw error;
+   return D().load();
+  }).then(value=>{snapshot=value;loadedAt=Date.now();return value;}).finally(()=>{pending=null;});
   return pending;
  }
  function history(rows,key,mode,cutoff){
@@ -48,8 +83,8 @@ window.OverviewMixing=(()=>{
   const tile=document.createElement('button');tile.type='button';tile.className='heat-tile sem-dados';tile.dataset.metric='eficiencia_mistura';tile.setAttribute('aria-haspopup','dialog');
   tile.innerHTML='<h3>Eficiência de Mistura</h3><div class="heat-value">—</div><p class="heat-target">Padrão: 100%</p><span class="heat-situation">Carregando…</span>';
   const source=document.createElement('p');source.className='heat-mixing-source';source.textContent=context.label;
-  section.append(tile,source);host.append(section);
+  section.append(source,tile);host.append(section);
   load().then(data=>{if(!tile.isConnected)return;data.assertSession();const mix=summary(data.rows,range(context.key,context.mode,context.cutoff));tile.className='heat-tile '+grade(mix.value);tile.querySelector('.heat-value').textContent=fmt(mix.value);tile.querySelector('.heat-situation').textContent=mix.value==null?'Sem ordens no período':mix.approvedOrders+' de '+mix.totalOrders+' ordens aprovadas';tile.onclick=()=>{try{open(data,context);}catch(error){tile.querySelector('.heat-situation').textContent=error.message;}};tile.setAttribute('aria-label','Eficiência de Mistura: '+fmt(mix.value)+'. Abrir histórico');}).catch(error=>{if(tile.isConnected){tile.querySelector('.heat-situation').textContent='Eficiência indisponível';tile.title=error.message;}});
  }
- return Object.freeze({grade,range,summary,history,mount});
+ return Object.freeze({grade,range,summary,history,mount,compact,preload:()=>load().catch(()=>{})});
 })();
