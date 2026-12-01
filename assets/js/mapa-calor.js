@@ -9,21 +9,21 @@ function makeTile(metric,row,sectorId){const tile=document.createElement('articl
 function renderFactoryCosts(){
  const costs=payload.custos_fabrica_racao;if(!Array.isArray(costs)||!costs.length)return;
  const panel=document.createElement('section');panel.className='heat-sector heat-factory';panel.dataset.sector='fabrica_racao';
- const header=document.createElement('header'),title=document.createElement('h3'),note=document.createElement('p');title.textContent='Fábrica de Ração';note.textContent='Custos por kg · Último mês disponível por fábrica';header.append(title,note);
+ const header=document.createElement('header'),title=document.createElement('h3'),note=document.createElement('p');title.textContent='Fábrica de Ração';note.textContent='Custo total por kg · Último mês disponível por fábrica';header.append(title,note);
  const map=document.createElement('div');map.className='heat-sector-map';
  for(const cost of costs){
   const plant=document.createElement('section');plant.className='heat-cost-plant';plant.dataset.plant=cost.planta_codigo;
   const name=document.createElement('h4');name.textContent=cost.nome+(cost.ano&&cost.mes?' · '+String(cost.mes).padStart(2,'0')+'/'+cost.ano:'');plant.append(name);
   const tiles=document.createElement('div');tiles.className='heat-cost-grid';
   const q=new URLSearchParams({planta_codigo:cost.planta_codigo});if(cost.ano)q.set('ano',cost.ano);if(cost.mes)q.set('mes',cost.mes);
-  for(const [key,label] of [['custo_kg','Matéria-prima'],['gastos_operacionais_kg','Gastos operacionais'],['frete_kg','Frete']]){
+  for(const [key,label] of [['custo_total_kg','Custo total']]){
    const tile=document.createElement('a');tile.className='heat-tile heat-cost';tile.dataset.cost=key;
    const title=document.createElement('h3');title.textContent=label;
    const value=document.createElement('div');value.className='heat-value';value.textContent=cost[key]==null?'—':'R$ '+number(cost[key],2);
    const unit=document.createElement('small');unit.textContent='/kg';value.append(unit);
    const reference=document.createElement('p');reference.className='heat-target';reference.textContent=cost.ano&&cost.mes?'Referência: '+String(cost.mes).padStart(2,'0')+'/'+cost.ano:'Sem mês disponível';
    tile.append(title,value,reference);tile.href=OverviewNavigation.link('https://controladoriagranja.github.io/bi-fabrica-racao/custo-producao.html?'+q);
-   tile.title=cost.nome+' · '+label+' dividido pela produção em kg · último mês disponível';tiles.append(tile);
+   tile.title=cost.nome+' · '+label+' (matéria-prima + gastos operacionais + frete) dividido pela produção em kg · último mês disponível';tiles.append(tile);
   }
   plant.append(tiles);map.append(plant);
  }

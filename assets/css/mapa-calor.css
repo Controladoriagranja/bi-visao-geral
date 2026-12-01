@@ -240,8 +240,8 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-factory>.heat-sector-map { display:block; }
 .heat-cost-plant+ .heat-cost-plant { margin-top:9px; }
 .heat-cost-plant h4 { font-size:11px; margin:3px 3px 6px; font-weight:600; }
-.heat-cost-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
-.heat-factory .heat-cost-grid .heat-cost { grid-column:auto; min-height:92px; aspect-ratio:1; padding:8px 6px; justify-content:flex-start; background:var(--muted,#f1ede8); color:var(--foreground,#201b1c); text-decoration:none; border:1px solid var(--border,#e6dfda); }
+.heat-cost-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }
+.heat-factory .heat-cost-grid .heat-cost { grid-column:auto; min-height:92px; aspect-ratio:auto; padding:8px 6px; justify-content:flex-start; background:var(--muted,#f1ede8); color:var(--foreground,#201b1c); text-decoration:none; border:1px solid var(--border,#e6dfda); }
 .heat-factory .heat-cost-grid .heat-cost:first-child { grid-column:auto; min-height:92px; }
 .heat-factory .heat-cost:hover { border-color:#7a1726; }
 .heat-factory .heat-cost:focus-visible { outline:2px solid #7a1726; outline-offset:-3px; }
