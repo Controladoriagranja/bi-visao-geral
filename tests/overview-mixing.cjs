@@ -51,7 +51,7 @@ const root=path.resolve(__dirname,'..');
    const sizes=await page.evaluate(()=>{
     const bounds=n=>n.getBoundingClientRect();return {cards:[...document.querySelectorAll('.heat-factory .heat-tile')].map(n=>bounds(n).height),bottom:bounds(document.querySelector('.heat-sector-stack')).bottom,left:bounds(document.querySelector('[data-sector=pcp_10]')).bottom,otifBottom:bounds(document.querySelector('[data-sector=logistica] .heat-tile')).bottom,firstBottom:bounds(document.querySelector('[data-sector=producao_frango] .heat-tile')).bottom,clipped:[...document.querySelectorAll('.heat-factory .heat-tile')].some(n=>[...n.children].some(c=>bounds(c).bottom>bounds(n).bottom+1)),overflow:document.documentElement.scrollWidth>innerWidth+1};
    });
-   assert.ok(Math.max(...sizes.cards)-Math.min(...sizes.cards)<2,JSON.stringify({width,...sizes}));
+   assert.ok(Math.max(...sizes.cards)-Math.min(...sizes.cards)<0.1,JSON.stringify({width,...sizes}));
    if(width>=1001){assert.ok(Math.abs(sizes.bottom-sizes.left)<2,JSON.stringify({width,...sizes}));assert.ok(Math.abs(sizes.otifBottom-sizes.firstBottom)<2,JSON.stringify({width,...sizes}));}
    assert.equal(sizes.clipped,false,JSON.stringify({width,...sizes}));
    assert.equal(sizes.overflow,false);
