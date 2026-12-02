@@ -171,13 +171,15 @@ async function requestApi(endpoint, params = {}, options = {}) {
 
   try {
     response = await fetch(url.toString(), {
-      method: "GET",
+      method: options.json === undefined ? "GET" : "POST",
+      body: options.json === undefined ? undefined : JSON.stringify(options.json),
       signal: options.signal,
       cache: "no-store",
       credentials: "omit",
       headers: {
         ...(options.headers || {}),
         Accept: "application/json",
+        ...(options.json === undefined ? {} : {"Content-Type": "application/json"}),
         Authorization: `Bearer ${token}`,
       },
     });

@@ -11,19 +11,16 @@ const root=path.resolve(__dirname,'..');
   for(const file of ['assets/css/app.css','assets/css/mapa-calor.css'])await page.addStyleTag({content:fs.readFileSync(path.join(root,file),'utf8')});
   for(const file of ['assets/vendor/echarts/echarts.min.js','assets/js/producao-formula-data.js','assets/js/overview-navigation.js','assets/js/overview-mixing.js'])await page.addScriptTag({content:fs.readFileSync(path.join(root,file),'utf8')});
   const results=await page.evaluate(()=>{
-   const M=OverviewMixing,D=ProducaoFormulaData;
-   const row=(day,approved)=>({data_producao:day,ingredientes:[{desvio:{value:approved?0:4,status:approved?'within':'outside'}}]});
-   const rows=[row('2026-11-01',true),row('2026-11-02',false),row('2026-11-02',false)];
-   window.ProducaoFormulaData={...D,load:async()=>({rows,assertSession(){}})};
+   const M=OverviewMixing;
    window.getPortalToken=()=> 'synthetic-only';window.compactCalls=0;
-   window.apiGet=async()=>{window.compactCalls++;return {esquema:'fabrica_racao',tabela:'eficiencia_mistura_diaria_bi',pagina:1,tamanho:500,total:2,total_paginas:1,dados:[{contrato:'eficiencia-mistura-diaria-v1',versao_dados:'fixture',data_producao:'2026-11-01',totalOrders:1,approvedOrders:1,rejectedOrders:0,unavailableOrders:0},{contrato:'eficiencia-mistura-diaria-v1',versao_dados:'fixture',data_producao:'2026-11-02',totalOrders:2,approvedOrders:0,rejectedOrders:2,unavailableOrders:0}]};};
+   window.requestApi=async(endpoint,params,options)=>{window.compactCalls++;const body=options.json,group=params.agrupamento||null,mix={value:100/3,totalOrders:3,approvedOrders:1,rejectedOrders:2,unavailableOrders:0};return {contract:'eficiencia-mistura-resumo-v1',empresa_codigo:'1',unidade_codigo:'53',meta:100,context:{relatorio_inicio:body.inicio,relatorio_fim:body.fim,importado_em:null},summary:{eficiencia_mistura:mix},agrupamento:group,periodos:group?[{chave:'2026-11-01',eficiencia_mistura:mix}]:[]};};
    M.mount(document.getElementById('host'),{key:'2026-11-01',label:'Novembro/2026',mode:'corrente',cutoff:'2026-11-26'});
-   return {colors:[100,99,98.99,97,96.99,95,94.99,2.54,0,null].map(M.grade),ratio:M.summary(rows,{inicio:'2026-11-01',fim:'2026-11-26'}).value,months:M.history(rows,'2026-11-01','corrente','2026-11-26')};
+   return {colors:[100,99,98.99,97,96.99,95,94.99,2.54,0,null].map(M.grade),months:M.history([],'2026-11-01','corrente','2026-11-26')};
   });
   assert.deepEqual(results.colors,['verde','verde','amarelo','amarelo','laranja','laranja','vermelho','vermelho','vermelho','sem-dados']);
-  assert.ok(Math.abs(results.ratio-100/3)<1e-10);assert.equal(results.months.length,12);assert.equal(results.months[0].value,null);
+  assert.equal(results.months.length,12);assert.equal(results.months[0].value,null);
   const tile=page.locator('[data-metric=eficiencia_mistura]');await tile.click();await page.locator('dialog[open] canvas').waitFor();
-  assert.equal(await page.evaluate(()=>window.compactCalls),1);
+  assert.equal(await page.evaluate(()=>window.compactCalls),2);
   assert.match(await tile.getAttribute('class'),/vermelho/);assert.match(await tile.textContent(),/33,33%/);
   const wrapper=new URL(await page.locator('dialog a').getAttribute('href'),page.url()),dest=new URL(wrapper.searchParams.get('destino'));
   assert.equal(dest.pathname,'/bi-fabrica-racao/producao-formula-realizado.html');assert.equal(dest.searchParams.get('data_fim'),'2026-11-26');
@@ -31,14 +28,19 @@ const root=path.resolve(__dirname,'..');
   await page.waitForTimeout(500);
   await page.screenshot({path:path.join(root,'outputs/mistura-mobile.png'),fullPage:true});
   await page.locator('dialog button').click();await page.locator('dialog').waitFor({state:'detached'});
-  const validation=await page.evaluate(async()=>{
-   const answer=await apiGet();const options={token:getPortalToken,get:async()=>answer};
-   const compact=await OverviewMixing.compact(options);
-   const ratio=OverviewMixing.summary(compact.rows,{inicio:'2026-11-01',fim:'2026-11-26'}).value;
-   let rejected=false;try{await OverviewMixing.compact({...options,get:async()=>({...answer,total:3})});}catch{rejected=true;}
-   let sessionRejected=false,current='one';try{await OverviewMixing.compact({token:()=>current,get:async()=>{current='two';return answer;}});}catch{sessionRejected=true;}
-   return {ratio,rejected,sessionRejected};
-  });assert.ok(Math.abs(validation.ratio-100/3)<1e-10);assert.equal(validation.rejected,true);assert.equal(validation.sessionRejected,true);
+  // Simula troca rápida: o transporte antigo ignora o cancelamento e responde depois.
+  const rapid=await page.evaluate(async()=>{
+   const M=OverviewMixing,original=requestApi,waiting=[];M.invalidate();
+   window.requestApi=(endpoint,params,options)=>new Promise(resolve=>waiting.push({resolve,options}));
+   const host=document.getElementById('host'),context={mode:'dia',cutoff:'2026-11-30',label:'Teste'};
+   host.replaceChildren();M.mount(host,{...context,key:'2026-11-01'});await new Promise(r=>setTimeout(r,0));
+   const independent=document.createElement('p');independent.textContent='Outro setor disponível';host.append(independent);
+   M.mount(host,{...context,key:'2026-11-02'});await new Promise(r=>setTimeout(r,0));
+   const response=(request,approved)=>({contract:'eficiencia-mistura-resumo-v1',empresa_codigo:'1',unidade_codigo:'53',meta:100,context:{relatorio_inicio:request.options.json.inicio,relatorio_fim:request.options.json.fim,importado_em:null},summary:{eficiencia_mistura:{value:approved?100:0,totalOrders:1,approvedOrders:approved?1:0,rejectedOrders:approved?0:1,unavailableOrders:0}},agrupamento:null,periodos:[]});
+   waiting[1].resolve(response(waiting[1],true));await new Promise(r=>setTimeout(r,0));waiting[0].resolve(response(waiting[0],false));await new Promise(r=>setTimeout(r,0));
+   const result={value:host.querySelectorAll('.heat-value')[1].textContent,other:independent.textContent,aborted:waiting[0].options.signal.aborted};
+   window.requestApi=original;M.invalidate();return result;
+  });assert.equal(rapid.value,'100,00%');assert.equal(rapid.other,'Outro setor disponível');assert.equal(rapid.aborted,true);
   for(const width of [1800,1440,1100,768,390]){
    await page.setViewportSize({width,height:1000});
    await page.evaluate(()=>{
