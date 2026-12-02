@@ -20,6 +20,8 @@ const root=path.resolve(__dirname,'..');
   assert.deepEqual(results.colors,['verde','verde','amarelo','amarelo','laranja','laranja','vermelho','vermelho','vermelho','sem-dados']);
   assert.equal(results.months.length,12);assert.equal(results.months[0].value,null);
   const tile=page.locator('[data-metric=eficiencia_mistura]');await tile.click();await page.locator('dialog[open] canvas').waitFor();
+  const axis=await page.evaluate(()=>{const chart=echarts.getInstanceByDom(document.querySelector('.mix-history-chart')),before=chart.getOption().yAxis[0].max;chart.dispatchAction({type:'dataZoom',start:50,end:100});return {before,after:chart.getOption().yAxis[0].max,min:chart.getOption().yAxis[0].min,meta:chart.getOption().series[0].markLine};});
+  assert.equal(axis.before,37);assert.equal(axis.after,axis.before);assert.equal(axis.min,0);assert.equal(axis.meta,undefined);assert.ok(!(await page.locator('dialog').textContent()).includes('Meta na Visão Geral'));
   assert.equal(await page.evaluate(()=>window.compactCalls),2);
   assert.match(await tile.getAttribute('class'),/vermelho/);assert.match(await tile.textContent(),/33,33%/);
   assert.equal(await tile.locator('.heat-target').textContent(),'Meta 50,00%');assert.equal(await tile.locator('.heat-deviation').textContent(),'-33,33% vs. meta');assert.equal(await tile.locator('.heat-situation').textContent(),'Abaixo da meta');
