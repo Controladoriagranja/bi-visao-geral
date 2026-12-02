@@ -24,7 +24,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(axis.before,37);assert.equal(axis.after,axis.before);assert.equal(axis.min,0);assert.equal(axis.meta,undefined);assert.ok(!(await page.locator('dialog').textContent()).includes('Meta na Visão Geral'));
   assert.equal(await page.evaluate(()=>window.compactCalls),2);
   assert.match(await tile.getAttribute('class'),/vermelho/);assert.match(await tile.textContent(),/33,33%/);
-  assert.equal(await tile.locator('.heat-target').textContent(),'Meta 50,00%');assert.equal(await tile.locator('.heat-deviation').textContent(),'-33,33% vs. meta');assert.equal(await tile.locator('.heat-situation').textContent(),'Abaixo da meta');
+  assert.equal(await tile.locator('.heat-target').textContent(),'Meta 50,00%');assert.equal(await tile.locator('.heat-deviation').textContent(),'-16,67 p.p. vs. meta');assert.equal(await tile.locator('.heat-situation').textContent(),'Abaixo da meta');
   const wrapper=new URL(await page.locator('dialog a').getAttribute('href'),page.url()),dest=new URL(wrapper.searchParams.get('destino'));
   assert.equal(dest.pathname,'/bi-fabrica-racao/producao-formula-realizado.html');assert.equal(dest.searchParams.get('data_fim'),'2026-11-26');
   assert.equal(new URLSearchParams(wrapper.searchParams.get('retorno')).get('periodo'),'2026-11-01');

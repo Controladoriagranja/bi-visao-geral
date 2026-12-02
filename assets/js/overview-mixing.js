@@ -12,7 +12,7 @@ window.OverviewMixing=(()=>{
   const step=10**(Math.floor(Math.log10(maximum))-1);
   return Number((Math.ceil(maximum*1.1/step-1e-10)*step).toPrecision(12));
  }
- function presentation(v){const deviation=v==null?null:(v-target)/target*100;return {deviation:deviation==null?'Sem base':(deviation>0?'+':'')+fmt(deviation)+' vs. meta',situation:v==null?'Sem dados':v>=target?'Meta atingida':'Abaixo da meta'};}
+ function presentation(v){const deviation=v==null?null:v-target;return {deviation:deviation==null?'Sem base':(deviation>0?'+':'')+fmt(deviation).slice(0,-1)+' p.p. vs. meta',situation:v==null?'Sem dados':v>=target?'Meta atingida':'Abaixo da meta'};}
  function range(key,mode,cutoff,lower){
   const d=new Date(key+'T12:00:00Z');let end=key;
   if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).toISOString().slice(0,10);
