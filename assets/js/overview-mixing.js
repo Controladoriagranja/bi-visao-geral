@@ -4,7 +4,9 @@ window.OverviewMixing=(()=>{
  const endpoint='/api/portal/fabrica_racao/dados/producao_formula_realizado_bi';
  const cache=new Map(),pending=new Map();let scope='',chart=null,cardRequest=null,mountId=0,latestTiming=null;
  const fmt=v=>v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
- function grade(v){return v==null?'sem-dados':v>=99?'verde':v>=97?'amarelo':v>=95?'laranja':'vermelho';}
+ const target=50;
+ function grade(v){return v==null?'sem-dados':v>=49?'verde':v>=47?'amarelo':v>=45?'laranja':'vermelho';}
+ function presentation(v){const deviation=v==null?null:(v-target)/target*100;return {deviation:deviation==null?'Sem base':(deviation>0?'+':'')+fmt(deviation)+' vs. meta',situation:v==null?'Sem dados':v>=target?'Meta atingida':'Abaixo da meta'};}
  function range(key,mode,cutoff,lower){
   const d=new Date(key+'T12:00:00Z');let end=key;
   if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).toISOString().slice(0,10);
@@ -87,7 +89,7 @@ window.OverviewMixing=(()=>{
  async function open(data,context){
   data.assertSession();const period=range(context.key,context.mode,context.cutoff,context.start),historyPeriod=historyRange(context.key,context.mode,context.cutoff),historyRequest=new AbortController();
   const dialog=document.createElement('dialog');dialog.className='heat-history-dialog';
-  dialog.innerHTML='<header><div><h2>Eficiência de Mistura · Histórico</h2><p>Fábrica de Ração</p></div><div><a class="button">Ir para indicador →</a> <button type="button">Fechar</button></div></header><div class="heat-chart-body"><p class="mix-history-status"></p><div class="mix-history-chart" style="height:340px;width:100%"></div><p>Ordens aprovadas ÷ ordens totais × 100. Padrão: 100%. Períodos sem ordens ficam sem dados.</p></div>';
+  dialog.innerHTML='<header><div><h2>Eficiência de Mistura · Histórico</h2><p>Fábrica de Ração</p></div><div><a class="button">Ir para indicador →</a> <button type="button">Fechar</button></div></header><div class="heat-chart-body"><p class="mix-history-status"></p><div class="mix-history-chart" style="height:340px;width:100%"></div><p>Ordens aprovadas ÷ ordens totais × 100. Meta na Visão Geral: 50%. Períodos sem ordens ficam sem dados.</p></div>';
   const destination='https://controladoriagranja.github.io/bi-fabrica-racao/producao-formula-realizado.html?'+new URLSearchParams({origem:'visao-geral',data_inicio:period.inicio,data_fim:period.fim});
   dialog.querySelector('a').href=OverviewNavigation.link(destination);
   dialog.querySelector('button').onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
@@ -106,14 +108,14 @@ window.OverviewMixing=(()=>{
  function mount(host,context){
   const section=document.createElement('section');section.className='heat-mixing';
   const tile=document.createElement('button');tile.type='button';tile.className='heat-tile sem-dados';tile.dataset.metric='eficiencia_mistura';tile.setAttribute('aria-haspopup','dialog');
-  tile.innerHTML='<h3>Eficiência de Mistura</h3><div class="heat-value">—</div><p class="heat-target">Padrão: 100%</p><span class="heat-situation">Carregando…</span>';
+  tile.innerHTML='<h3>Eficiência de Mistura</h3><div class="heat-value">—</div><p class="heat-target">Meta '+fmt(target)+'</p><span class="heat-deviation" hidden></span><span class="heat-situation">Carregando…</span>';
   const source=document.createElement('p');source.className='heat-mixing-source';source.textContent=context.label;
   section.append(source,tile);host.append(section);
   const period=range(context.key,context.mode,context.cutoff,context.start),key=JSON.stringify(period);
   if(cardRequest?.key!==key){cardRequest?.abort();cardRequest=new AbortController();cardRequest.key=key;}
   const id=++mountId;
   const request=period.inicio>period.fim?Promise.resolve({summary:{eficiencia_mistura:empty()},assertSession(){}}):query(period,{signal:cardRequest.signal});
-  request.then(data=>{if(!tile.isConnected||id!==mountId)return;data.assertSession();const mix=data.summary.eficiencia_mistura;tile.className='heat-tile '+grade(mix.value);tile.querySelector('.heat-value').textContent=fmt(mix.value);tile.querySelector('.heat-situation').textContent=mix.value==null?'Sem dados':mix.approvedOrders+' de '+mix.totalOrders+' ordens aprovadas';tile.onclick=()=>open(data,context).catch(error=>{tile.querySelector('.heat-situation').textContent=error.message;});tile.setAttribute('aria-label','Eficiência de Mistura: '+fmt(mix.value)+'. Abrir histórico');}).catch(error=>{if(tile.isConnected&&id===mountId){tile.querySelector('.heat-situation').textContent=error.name==='AbortError'?'Consulta cancelada':'Eficiência indisponível';tile.title=error.message;}});
+  request.then(data=>{if(!tile.isConnected||id!==mountId)return;data.assertSession();const mix=data.summary.eficiencia_mistura,display=presentation(mix.value);tile.className='heat-tile '+grade(mix.value);tile.querySelector('.heat-value').textContent=fmt(mix.value);tile.querySelector('.heat-deviation').textContent=display.deviation;tile.querySelector('.heat-deviation').hidden=false;tile.querySelector('.heat-situation').textContent=display.situation;tile.title=mix.approvedOrders+' de '+mix.totalOrders+' ordens aprovadas';tile.onclick=()=>open(data,context).catch(error=>{tile.querySelector('.heat-situation').textContent=error.message;});tile.setAttribute('aria-label','Eficiência de Mistura: '+fmt(mix.value)+'. Meta '+fmt(target)+'. '+display.deviation+'. '+display.situation+'. Abrir histórico');}).catch(error=>{if(tile.isConnected&&id===mountId){tile.querySelector('.heat-situation').textContent=error.name==='AbortError'?'Consulta cancelada':'Eficiência indisponível';tile.title=error.message;}});
  }
- return Object.freeze({grade,range,history,historyRange,mount,query,validate,validateEfficiency,cancel,invalidate,timings:()=>latestTiming});
+ return Object.freeze({grade,presentation,range,history,historyRange,mount,query,validate,validateEfficiency,cancel,invalidate,timings:()=>latestTiming});
 })();

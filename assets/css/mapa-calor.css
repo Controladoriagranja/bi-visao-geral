@@ -284,6 +284,13 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-factory .heat-cost .heat-value small{position:absolute;left:6px;bottom:7px;font-size:9px;line-height:12px;margin:0}
 .heat-factory .heat-mixing>.heat-tile .heat-situation{grid-column:1;grid-row:3;align-self:end;font-size:9px;line-height:12px;margin:0}
 .heat-factory .heat-mixing>.heat-tile .heat-target{position:absolute;right:6px;top:23px;margin:0;font-size:9px;line-height:26px}
+/* Mistura: resultado, meta e desvio no padrão dos indicadores da Visão Geral. */
+.heat-factory .heat-mixing>.heat-tile{grid-template-columns:auto minmax(0,1fr);grid-template-rows:12px 24px 11px minmax(12px,1fr);gap:1px 6px;padding:5px 6px}
+.heat-factory .heat-mixing>.heat-tile h3{grid-column:1/-1;line-height:12px}
+.heat-factory .heat-mixing>.heat-tile .heat-value{grid-column:1/-1;grid-row:2;line-height:24px}
+.heat-factory .heat-mixing>.heat-tile .heat-target{position:static;grid-column:1/-1;grid-row:3;font-size:9px;line-height:11px;align-self:start}
+.heat-factory .heat-mixing>.heat-tile .heat-deviation{position:static;grid-column:1;grid-row:4;align-self:end;margin:0;padding:1px 3px;font-size:8px;line-height:10px;white-space:nowrap}
+.heat-factory .heat-mixing>.heat-tile .heat-situation{grid-column:2;grid-row:4;align-self:end;font-size:8px;line-height:12px}
 @media(min-width:1001px){
  .heat-map:has(.heat-sector-stack){grid-template-columns:repeat(5,minmax(0,1fr))}
  .heat-sector-stack{contain:size;min-height:0}

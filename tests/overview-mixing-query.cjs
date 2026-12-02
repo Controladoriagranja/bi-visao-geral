@@ -6,6 +6,7 @@ function answer(p=period,n=6839,a=174){return {contract:'eficiencia-mistura-resu
 const token=()=>session;
 const get=async(path,params,options)=>{calls++;assert.equal(path,'/api/portal/fabrica_racao/dados/producao_formula_realizado_bi');assert.equal(params.resumo,'1');assert.equal(options.json.faixa,null);assert.ok(options.signal);return answer(options.json);};
 (async()=>{
+ assert.equal(M.grade(47),'amarelo');assert.equal(M.presentation(47).deviation,'-6,00% vs. meta');assert.equal(M.presentation(50).situation,'Meta atingida');assert.equal(M.presentation(null).situation,'Sem dados');
  const [first,same]=await Promise.all([M.query(period,{get,token}),M.query(period,{get,token})]);assert.equal(calls,1);assert.equal(first,same);assert.equal(first.summary.eficiencia_mistura.totalOrders,6839);assert.equal(first.summary.eficiencia_mistura.approvedOrders,174);assert.ok(Math.abs(first.summary.eficiencia_mistura.value-2.5442316128)<1e-9);
  await M.query(period,{get,token});assert.equal(calls,1);await M.query(period,{get,token,force:true});assert.equal(calls,2);
  session='scope-b';await M.query(period,{get,token});assert.equal(calls,3);assert.throws(()=>first.assertSession(),/sessão/);

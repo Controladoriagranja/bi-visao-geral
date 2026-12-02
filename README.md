@@ -80,7 +80,7 @@ Filtros de mês, semana e dia mantêm o recorte de dados da API, limitado a D−
 
 ### Eficiência de Mistura
 
-Terceiro card dentro de Fábrica de Ração, depois dos custos de Igaratinga e Salomé. Usa a mesma população e fórmula da tela Eficiência de Mistura, sem atribuir o resultado aos dois cards de custo. Verde a partir de 99%, amarelo de 97% até abaixo de 99%, laranja de 95% até abaixo de 97%, vermelho abaixo de 95%. Os limites são aplicados antes do arredondamento. Sem ordens: sem dados.
+Terceiro card dentro de Fábrica de Ração, depois dos custos de Igaratinga e Salomé. Usa a mesma população e fórmula da tela Eficiência de Mistura, sem atribuir o resultado aos dois cards de custo. Meta local da Visão Geral: 50%. Verde a partir de 49%, amarelo de 47% até abaixo de 49%, laranja de 45% até abaixo de 47%, vermelho abaixo de 45%. Os limites são aplicados antes do arredondamento. Sem ordens: sem dados. O card mostra meta, desvio relativo à meta e situação, sem acrescentar legenda. Exemplo: 47% fica amarelo, com -6,00% versus meta. A meta retornada pelo contrato da API e a tela detalhada permanecem inalteradas; a referência de 50% é exclusiva da apresentação na Visão Geral.
 
 A carga do card usa `POST /api/portal/fabrica_racao/dados/producao_formula_realizado_bi?resumo=1`, com início e fim explícitos, as seleções vazias do indicador e `faixa: null`. O backend executa diretamente `fabrica_racao.producao_formula_resumo_bi`, sem chamar a função do painel detalhado. Histórico é solicitado somente ao abrir o gráfico, acrescentando `agrupamento=mes|semana|dia`. Os períodos sem ordens continuam sem dados. A cor e o layout existentes foram preservados.
 
