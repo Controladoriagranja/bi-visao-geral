@@ -78,7 +78,7 @@ Filtros de mês, semana e dia mantêm o recorte de dados da API, limitado a D−
 
 ## Navegação e retorno
 
-### Eficiência de Mistura
+### Eficiência de Dosagem
 
 Terceiro card dentro de Fábrica de Ração, depois dos custos de Igaratinga e Salomé. Usa a mesma população e fórmula da tela Eficiência de Mistura, sem atribuir o resultado aos dois cards de custo. Meta local da Visão Geral: 50%. Verde a partir de 49%, amarelo de 47% até abaixo de 49%, laranja de 45% até abaixo de 47%, vermelho abaixo de 45%. Os limites são aplicados antes do arredondamento. Sem ordens: sem dados. O card mostra meta, desvio relativo à meta e situação, sem acrescentar legenda. Exemplo: 47% fica amarelo, com -3,00 p.p. versus meta. A meta retornada pelo contrato da API e a tela detalhada permanecem inalteradas; a referência de 50% é exclusiva da apresentação na Visão Geral.
 
