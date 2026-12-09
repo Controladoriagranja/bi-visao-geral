@@ -130,3 +130,10 @@ A cópia foi preparada em **27/11/2026**, a partir de `bi-zootecnico`. O arquivo
 Os arquivos originais do Zootécnico foram preservados. A Central ainda não foi redirecionada por esta cópia. Até concluir os testes, mantenha a entrada antiga disponível; se necessário, basta voltar o endereço da Central para a Visão Geral do Zootécnico.
 
 Nenhum commit, publicação, alteração de backend ou carga real foi executado durante a preparação.
+
+
+### Disponibilidade da Visão Geral (09/12/2026)
+
+A API informa `parcial` e `indisponibilidades` quando um setor sofre falha de conexão ou tempo limite. Os setores consultados com sucesso permanecem disponíveis; a tela identifica o setor indisponível sem apresentar seu valor como zero. Uma falha temporária na atualização mantém a última consulta confirmada e avisa que os novos filtros ainda não foram aplicados. Respostas de acesso negado continuam ocultando os dados. O campo Período fica oculto no modo Mês corrente desde a abertura.
+
+Na API local, a consulta OTIF passou a resolver as versões atuais por OC antes de cruzar as notas, mantendo o vínculo alternativo para notas sem OC. As regras e os resultados foram comparados com a consulta anterior no mesmo snapshot. Validação de navegador: `py tests/overview-availability.py`, com payloads de teste locais em `OVERVIEW_TEST_ARTIFACTS`.
