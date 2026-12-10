@@ -310,4 +310,7 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 }
 
 /* Indicador informativo, sem meta definida. */
-.heat-tile.cinza{background:#747474;color:#fff}
+.heat-tile.cinza{background:var(--muted,#f1ede8);color:var(--foreground,#201b1c);border:1px solid var(--border,#e6dfda)}
+.heat-sector[data-sector="logistica"] .heat-sector-map{grid-template-columns:repeat(2,minmax(0,1fr))}
+.heat-sector[data-sector="logistica"] .heat-sector-map .heat-tile{grid-column:auto!important;min-height:0}
+.heat-sector[data-sector="logistica"] .heat-sector-map .heat-tile .heat-value{font-size:clamp(22px,23cqw,44px)!important}
