@@ -19,7 +19,7 @@ const cases=[['corrente','2026-11-01','2026-11-09','mes',12345.67],['semana','20
     if(url.searchParams.has('mapa_calor')){
      const view=url.searchParams.get('mapa_calor'),key=view==='mes'?url.searchParams.get('ano')+'-11-01':current[1];
      const daily={id:'diarias',nome:'Diárias',valor:current[4],registros:3,meta:null,desvio:null,decimais:2,unidade:'R$',cor:'cinza',formula:'Soma de valor por data da ocorrência, fonte ocorrencias.'};
-     return route.fulfill({json:{ok:true,admin:true,inicio:'2026-11-01',fim:current[2],periodos:[{chave:key,rotulo:key,setores:[{id:'logistica',nome:'Logística',indicadores:[{id:'otif',nome:'OTIF',valor:95.5,meta:95,decimais:2,unidade:'%',cor:'verde'},{id:'ocs_complemento',nome:'OCs com complemento de rota',valor:20,meta:null,decimais:2,unidade:'%',cor:'cinza',total_ocs:5,ocs_com_complemento:1,formula:'Teste'},daily]}]}]}});
+     return route.fulfill({json:{ok:true,admin:true,inicio:'2026-11-01',fim:current[2],periodos:[{chave:key,rotulo:key,setores:[{id:'logistica',nome:'Logística',indicadores:[{id:'otif',nome:'OTIF',valor:95.5,meta:95,decimais:2,unidade:'%',cor:'verde'},{id:'ocs_complemento',nome:'Desvios de Roteirização',valor:20,meta:50,desvio:-60,situacao:'Meta atingida',decimais:2,unidade:'%',cor:'verde',total_ocs:5,ocs_com_complemento:1,formula:'Teste'},daily]}]}]}});
     }
     if(url.pathname.endsWith('/filtros'))return route.fulfill({json:{ok:true,relatorio:'diarias',campos:[{codigo:'cliente',nome:'Cliente'},{codigo:'unidade',nome:'Unidade'},{codigo:'transportador',nome:'Transportador'}],periodo:{inicio:'2025-01-01',fim:'2026-12-31'},padrao:{},unidades:[],anos_disponiveis:[2025,2026]}});
     if(url.pathname.endsWith('/opcoes'))return route.fulfill({json:{ok:true,opcoes:[],total:0}});

@@ -51,6 +51,6 @@ def adicionar_complementos(banco,result,start,end,mode,grade):
     for period in set(result)|set(amounts)|set(daily):
         if period not in result:
             result.update(agregar_otif([], [period], mode, end, grade))
-        result[period][0]['indicadores'].append(metrica_complemento(amounts.get(period)))
+        result[period][0]['indicadores'].append(metrica_complemento(amounts.get(period),grade))
         result[period][0]['indicadores'].append(metrica_diarias(daily.get(period)))
     return result

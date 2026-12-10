@@ -52,7 +52,7 @@ class Tests(unittest.TestCase):
 
     def test_union_periods_keeps_otif_and_complement(self):
         start,end=date(2026,11,1),date(2026,11,9)
-        grade=lambda value,target:{'valor':value,'cor':'verde','situacao':'Meta atingida'}
+        grade=lambda value,target,lower=False:{'valor':value,'cor':'verde','situacao':'Meta atingida'}
         key=date(2026,11,2)
         with patch('overview_test_backend.mapa_calor_complemento.consultar_complementos',return_value={}),patch.object(D,'consultar_diarias',return_value={key:{'periodo':key,'valor':Decimal('1.25'),'registros':2}}) as query:
             result,latest=L.logistica_sectors(None,start,end,'semana',grade,[])
