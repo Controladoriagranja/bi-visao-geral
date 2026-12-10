@@ -299,3 +299,12 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
  .heat-factory>header{padding:8px 7px}
  .heat-factory>.heat-sector-map{grid-template-rows:repeat(3,minmax(0,1fr))}
 }
+
+/* Primeira coluna: Matrizes e Incubatório acima da Fábrica de Ração. */
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"]{flex:none}
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"] .heat-sector-map{grid-template-columns:repeat(2,minmax(0,1fr))}
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"] .heat-tile{grid-column:auto!important}
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"] .heat-tile .heat-value{font-size:clamp(22px,23cqw,44px)!important}
+@media(min-width:1001px){
+ .heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"] .heat-tile{height:auto;min-height:185px}
+}
