@@ -1,5 +1,6 @@
 """Desvios de Roteirização: OCs com ocupação ou complemento positivo, uma vez por OC."""
 from datetime import date
+from decimal import Decimal
 
 QUERY = """
 WITH cargas AS (
@@ -33,13 +34,21 @@ def consultar_complementos(banco, start, end, mode):
     return {row['periodo']: row for row in rows}
 
 
-def metrica_complemento(row, grade):
+def metrica_complemento(row, _grade=None):
     total = int(row['total_ocs']) if row else 0
     count = int(row['ocs_com_complemento']) if row else 0
-    value = 100 * count / total if total else None
-    status = grade(value, 50, True)
-    if not total:
-        status['situacao'] = 'Sem OCs no período'
+    value = Decimal(100) * count / total if total else None
+    delta = value - Decimal(50) if value is not None else None
+    adverse = -delta if delta is not None else None
+    color, label = (('sem-dados', 'Sem OCs no período') if adverse is None else
+                    ('verde', 'Meta atingida') if adverse <= 0 else
+                    ('amarelo', 'Até 1 p.p. abaixo') if adverse <= 1 else
+                    ('laranja', 'De 1 a menos de 3 p.p. abaixo') if adverse < 3 else
+                    ('vermelho', '3 p.p. ou mais abaixo'))
+    status = {'valor': float(value) if value is not None else None,
+              'desvio': float(delta) if delta is not None else None,
+              'desvio_unidade': 'p.p.', 'direcao': 'maior',
+              'cor': color, 'situacao': label}
     return {
         'id': 'ocs_complemento', 'nome': 'Desvios de Roteirização',
         'meta': 50, 'unidade': '%', 'decimais': 2,
@@ -52,5 +61,6 @@ def metrica_complemento(row, grade):
                    'A mesma OC conta uma única vez, mesmo com ambos os desvios '
                    'ou vários lançamentos. Negativos não anulam positivos. '
                    'Diárias não entram. Mesma janela de datas nas duas fontes; '
-                   'dados a partir de 2026. Meta: até 50%; quanto menor, melhor.'
+                   'dados a partir de 2026. Meta: 50%; quanto maior, melhor. '
+                   'Distância da meta e faixas em pontos percentuais.'
     }
