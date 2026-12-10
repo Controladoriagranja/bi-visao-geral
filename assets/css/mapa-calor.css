@@ -308,3 +308,6 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 @media(min-width:1001px){
  .heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"] .heat-tile{height:auto;min-height:185px}
 }
+
+/* Indicador informativo, sem meta definida. */
+.heat-tile.cinza{background:#747474;color:#fff}
