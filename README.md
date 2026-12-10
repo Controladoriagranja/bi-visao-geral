@@ -137,3 +137,26 @@ Nenhum commit, publicação, alteração de backend ou carga real foi executado 
 A API informa `parcial` e `indisponibilidades` quando um setor sofre falha de conexão ou tempo limite. Os setores consultados com sucesso permanecem disponíveis; a tela identifica o setor indisponível sem apresentar seu valor como zero. Uma falha temporária na atualização mantém a última consulta confirmada e avisa que os novos filtros ainda não foram aplicados. Respostas de acesso negado continuam ocultando os dados. O campo Período fica oculto no modo Mês corrente desde a abertura.
 
 Na API local, a consulta OTIF passou a resolver as versões atuais por OC antes de cruzar as notas, mantendo o vínculo alternativo para notas sem OC. As regras e os resultados foram comparados com a consulta anterior no mesmo snapshot. Validação de navegador: `py tests/overview-availability.py`, com payloads de teste locais em `OVERVIEW_TEST_ARTIFACTS`.
+
+### Diárias na Logística (10/12/2026)
+
+Card informativo cinza, em reais, abaixo de OTIF e OCs com complemento, ocupando a largura do grupo. Não possui meta, desvio ou avaliação de desempenho. A consulta soma `valor` de `logistica_html.fatos_atual`, fonte `ocorrencias`, com o mesmo filtro de Valores Diários: `upper(descricao) SIMILAR TO '%(DIARIA|DIÁRIA)%'`. Agrupa pela data da ocorrência no calendário mensal, semanal (segunda a domingo) ou diário existente, dentro dos limites recebidos da Visão Geral, incluindo D−1. Lançamentos da mesma OC não são deduplicados; estornos/valores negativos continuam na soma. Ausência de lançamentos permanece sem valor; soma zero é exibida como R$ 0,00.
+
+O histórico existente formata valores, tooltips, rótulos e eixo em reais. Ir para indicador usa `indicador.html`, com destino `bi-Logistica/index.html?relatorio=diarias&inicio=...&fim=...&periodo=mes|semana|dia`, mantendo o contexto de retorno. O relatório respeita o intervalo herdado na abertura; as seleções individuais ou Todos de ano, mês e semana removem esse intervalo, como já ocorria no Controle de Frete.
+
+Implementação da API em `backend/bi_generic/mapa_calor_diarias.py`, integrada por `mapa_calor_logistica.py`. O pacote completo baseado no ZIP 14 inclui também `mapa_calor_complemento.py`; não muda a avaliação OTIF, os arquivos de conexão nem as permissões. Não exige novos objetos SQL: utiliza `fatos_atual` existente. Atualizar a API pelo procedimento habitual antes de publicar os dois BIs; nenhuma publicação ou instalação é feita automaticamente.
+
+Testes locais com dados exclusivamente sintéticos:
+
+```powershell
+node tests/overview-diarias-sql.mjs
+python tests/overview-diarias-backend.py
+node tests/overview-diarias-browser.cjs
+node tests/overview-complemento-sql.mjs
+node tests/overview-complemento-browser.cjs
+node ../bi-Logistica/tests/filters-inherited-period.cjs
+```
+
+O SQL é executado em PostgreSQL/PGlite local. A integração de navegador percorre o card, os históricos mensal/semanal/diário, o relatório real com rede interceptada e o retorno, conferindo também largura/cor/formatação e liberação das datas herdadas. Nenhum número de teste representa resultado real da operação.
+
+`tools/empacotar_api_diarias.py` monta o ZIP completo a partir da base fornecida, preserva byte a byte os arquivos não alterados, confere CRC, conjunto de entradas, sintaxe Python e a função de avaliação OTIF original. O manifesto de verificação fica ao lado do ZIP, fora dos BIs.

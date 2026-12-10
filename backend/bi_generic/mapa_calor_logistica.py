@@ -45,9 +45,12 @@ def logistica_sectors(banco,start,end,mode,grade,periods=()):
 
 def adicionar_complementos(banco,result,start,end,mode,grade):
     from .mapa_calor_complemento import consultar_complementos,metrica_complemento
+    from .mapa_calor_diarias import consultar_diarias,metrica_diarias
     amounts=consultar_complementos(banco,start,end,mode)
-    for period in set(result)|set(amounts):
+    daily=consultar_diarias(banco,start,end,mode)
+    for period in set(result)|set(amounts)|set(daily):
         if period not in result:
             result.update(agregar_otif([], [period], mode, end, grade))
         result[period][0]['indicadores'].append(metrica_complemento(amounts.get(period)))
+        result[period][0]['indicadores'].append(metrica_diarias(daily.get(period)))
     return result
