@@ -322,3 +322,35 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-sector[data-sector="logistica"]{display:flex;flex-direction:column}
 .heat-sector[data-sector="logistica"]>.heat-sector-map{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(185px,1fr));flex:1}
 .heat-sector[data-sector="logistica"] .heat-sector-map .heat-tile{grid-column:1!important;height:auto;min-height:185px}
+
+/* Salomé no quadro superior; quatro indicadores próprios de Igaratinga abaixo. */
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"].heat-matrices-salome .heat-sector-map{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Override the original one-column grid-column rule for Matrizes. */
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"].heat-matrices-salome .heat-sector-map>.heat-tile{grid-column:auto!important}
+.heat-matrices-salome>header h3{overflow-wrap:anywhere}
+.heat-matrices-salome .heat-tile{min-width:0;overflow:hidden;padding:10px 6px}
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"].heat-matrices-salome .heat-tile .heat-value{font-size:clamp(14px,23cqw,36px)!important;letter-spacing:-.5px!important}
+.heat-matrices-salome.heat-sector .heat-tile h3{font-size:clamp(9px,10cqw,13px);line-height:1.25}
+.heat-matrices-salome.heat-sector .heat-target,.heat-matrices-salome.heat-sector .heat-deviation,.heat-matrices-salome.heat-sector .heat-situation{font-size:clamp(7px,7cqw,10px)!important;overflow-wrap:anywhere}
+.heat-salome,.heat-factory .heat-cost{background:var(--muted,#f1ede8);color:var(--foreground,#201b1c);border:1px solid var(--border,#e6dfda);text-decoration:none}
+.heat-sector-stack--matrizes>.heat-sector[data-sector="matrizes"].heat-matrices-salome .heat-salome .heat-value{font-size:clamp(11px,18cqw,24px)!important;white-space:nowrap}
+.heat-salome .heat-target{margin-top:auto}
+.heat-factory>.heat-sector-map{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:5px}
+.heat-factory>.heat-sector-map>.heat-tile{grid-column:auto!important;min-height:0;height:100%;padding:10px 7px;box-sizing:border-box}
+.heat-factory>.heat-sector-map>.heat-cost .heat-value{font-size:clamp(16px,20cqw,26px)!important;white-space:nowrap}
+.heat-factory>.heat-sector-map>.heat-cost .heat-target{display:block;margin-top:auto}
+.heat-factory .heat-cost .heat-value small{position:static}
+.heat-factory>.heat-sector-map>.heat-mixing{display:flex;min-height:0}
+.heat-factory .heat-mixing-source{display:none}
+.heat-factory .heat-mixing>.heat-tile{flex:1;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto;height:100%;padding:10px 7px;align-content:start;gap:4px}
+.heat-factory .heat-mixing>.heat-tile .heat-target{grid-row:3}
+.heat-factory .heat-mixing>.heat-tile .heat-deviation{grid-row:4;grid-column:1;justify-self:start}
+.heat-factory .heat-mixing>.heat-tile .heat-situation{grid-row:5;grid-column:1}
+.heat-factory-metric>header{display:flex;align-items:start;justify-content:space-between;gap:3px;width:100%}
+.heat-factory-metric .if-button{flex:none;padding:3px;font-size:10px;min-width:24px;min-height:24px}
+.heat-factory .heat-factory-metric .heat-value{font-size:clamp(16px,20cqw,28px)!important;white-space:normal}
+.heat-factory-metric .heat-deviation{font-size:8px!important}
+.heat-factory .heat-factory-metric{gap:3px!important;padding:8px 6px!important}
+.heat-factory .heat-factory-metric h3{font-size:11px;line-height:1.2;margin:0;min-height:0}
+.heat-factory .heat-factory-metric .heat-target,.heat-factory .heat-factory-metric .heat-situation{font-size:9px;line-height:1.2}
+.factory-history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

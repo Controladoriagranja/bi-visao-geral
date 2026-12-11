@@ -1,0 +1,9 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx={window:{},AbortController,Date,Map,Set,URLSearchParams,DOMException,setTimeout,clearTimeout};vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/overview-factory.js'),'utf8'),ctx);const F=ctx.window.OverviewFactory,[occupation,stops]=F.specs;
+const days=['2026-12-01','2026-12-02','2026-12-03','2026-12-04'];const data={days,occupation:{'2026-12-01':90,'2026-12-02':null,'2026-12-03':100,'2026-12-04':0},stops:{'2026-12-01':10,'2026-12-02':0,'2026-12-03':15,'2026-12-04':0}};
+const range={inicio:'2026-12-01',fim:'2026-12-04'};assert.ok(Math.abs(F.aggregate(data,range,occupation)-190/3)<1e-10);assert.equal(F.aggregate(data,range,stops),25);
+assert.equal(F.aggregate(data,{inicio:'2026-12-01',fim:'2026-12-02'},occupation),90);assert.equal(F.aggregate(data,{inicio:'2026-12-02',fim:'2026-12-02'},stops),0);assert.equal(F.aggregate(data,{inicio:'2026-12-05',fim:'2026-12-06'},occupation),null);
+for(const [value,color]of [[95,'verde'],[94.05,'amarelo'],[93.1,'laranja'],[92.15,'vermelho'],[null,'sem-dados']])assert.equal(F.grade(value,occupation).color,color);
+for(const [value,color]of [[0,'verde'],[30,'verde'],[30.3,'amarelo'],[30.6,'laranja'],[30.9,'vermelho'],[null,'sem-dados']])assert.equal(F.grade(value,stops).color,color);
+const main={periodos:days,linhas:[{valores:{'2026-12-01':0,'2026-12-02':null,'2026-12-03':4}}]},extra={periodos:days,linhas:[{valores:{'2026-12-02':8,'2026-12-04':9}}]};assert.deepEqual(Array.from(F.activeDays(main,extra,'2026-12-03')),days.slice(0,3));
+console.log('PASS: arithmetic mean/zero/null, sum of stops/zero/nonexistent days, date bounds, same visible Diary dates/D-1, targets and both color directions.');
