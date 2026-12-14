@@ -107,7 +107,8 @@ window.OverviewMixing=(()=>{
   const points=history(result.periodos,context.key,context.mode,context.cutoff);
   dialog.querySelector('.mix-history-status').textContent=points.some(p=>p.value!=null)?'Histórico do período selecionado':'Sem ordens disponíveis no período selecionado.';
   chart=echarts.init(dialog.querySelector('.mix-history-chart'));
-  chart.setOption({tooltip:{trigger:'axis',valueFormatter:fmt},grid:{left:65,right:25,top:25,bottom:85},xAxis:{type:'category',data:points.map(p=>p.label)},yAxis:{type:'value',min:0,max:historyCeiling(points),axisLabel:{formatter:'{value}%'}},dataZoom:[{type:'slider',startValue:Math.max(0,points.length-12),endValue:Math.max(0,points.length-1)}],series:[{name:'Eficiência de Dosagem',type:'line',connectNulls:false,data:points.map(p=>({value:p.value,itemStyle:{color:({verde:'#00843d',amarelo:'#d4ad00',laranja:'#ea580c',vermelho:'#dc2626'})[grade(p.value)]}})),lineStyle:{color:'#7c1c2b'},label:{show:true,position:'top',formatter:p=>fmt(p.value)}}]});
+  chart.setOption({tooltip:{trigger:'axis',valueFormatter:fmt},grid:{left:65,right:25,top:25,bottom:45},xAxis:{type:'category',data:points.map(p=>p.label)},yAxis:{type:'value',min:0,max:historyCeiling(points),axisLabel:{formatter:'{value}%'}},series:[{name:'Eficiência de Dosagem',type:'line',connectNulls:false,data:points.map(p=>({value:p.value,itemStyle:{color:({verde:'#00843d',amarelo:'#d4ad00',laranja:'#ea580c',vermelho:'#dc2626'})[grade(p.value)]}})),lineStyle:{color:'#7c1c2b'},label:{show:true,position:'top',formatter:p=>fmt(p.value)}}]});
+  OverviewHistoryScroll(chart,dialog.querySelector('.mix-history-chart'),points.length,65);
   window.addEventListener('resize',resize);
   }catch(error){if(dialog.isConnected&&dialog.open)dialog.querySelector('.mix-history-status').textContent=error.name==='AbortError'?'Consulta cancelada.':error.message;}
  }
