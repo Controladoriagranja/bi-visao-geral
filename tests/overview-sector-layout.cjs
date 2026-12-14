@@ -30,7 +30,7 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
   });
   await page.goto('http://localhost/index.html');await page.locator('[data-sector=fabrica_racao]').waitFor();await page.waitForFunction(()=>document.querySelector('.heat-mixing .heat-value')?.textContent==='1,00%');
   await page.waitForFunction(()=>document.querySelector('[data-metric=factory_occupation] .heat-value')?.textContent==='95,00 %');
-  assert.equal(await page.locator('[data-metric=factory_stops] .heat-value').textContent(),'15,00 min');
+  assert.equal(await page.locator('[data-metric=factory_stops] .heat-value').textContent(),'5,0min/dia');
   assert.equal(await page.locator('[data-sector=matrizes] .heat-tile').count(),3);assert.equal(await page.locator('[data-sector=fabrica_racao] .heat-tile').count(),4);
   assert.equal(await page.locator('[data-sector=matrizes] [data-plant="5"]').count(),1);assert.equal(await page.locator('[data-sector=fabrica_racao] [data-plant="5"]').count(),0);
   assert.match(await page.locator('[data-sector=matrizes]>header h3').textContent(),/Matrizes, Incubatório e Fábrica de Ração Salomé/);assert.equal(await page.locator('[data-sector=fabrica_racao]>header h3').textContent(),'Fábrica de Ração Igaratinga');
