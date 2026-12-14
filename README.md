@@ -168,3 +168,17 @@ node ../bi-Logistica/tests/filters-inherited-period.cjs
 O SQL é executado em PostgreSQL/PGlite local. A integração de navegador percorre o card, os históricos mensal/semanal/diário, o relatório real com rede interceptada e o retorno, conferindo também largura/cor/formatação e liberação das datas herdadas. Nenhum número de teste representa resultado real da operação.
 
 `tools/empacotar_api_diarias.py` monta o ZIP completo a partir da base fornecida, preserva byte a byte os arquivos não alterados, confere CRC, conjunto de entradas, sintaxe Python e a função de avaliação OTIF original. O manifesto de verificação fica ao lado do ZIP, fora dos BIs.
+# Matrizes/Salomé e indicadores de Igaratinga
+
+A primeira coluna reúne três cards iguais no quadro **Matrizes, Incubatório e Fábrica de Ração Salomé**. O custo de Salomé preserva sua própria referência de mês e navegação. Abaixo, **Fábrica de Ração Igaratinga** distribui custo, Eficiência de Dosagem, % Ocupação Carga e Paradas de produção em quatro cards iguais.
+
+Os dois indicadores novos usam as APIs autenticadas existentes do Diário da Fábrica, empresa 1/unidade 53. Ocupação é a média aritmética dos valores diários válidos (zero incluído, ausência excluída), com meta 95% e maior sendo melhor. Paradas soma minutos da view diária atual, com meta 30 min e menor sendo melhor; dias visíveis sem registro valem zero apenas após consulta bem-sucedida. Falhas não são convertidas em zero. Ambos respeitam o intervalo efetivo da Visão Geral e D−1.
+
+O módulo `assets/js/overview-factory.js` mantém histórico, fórmulas fx e navegação para o Diário. O Diário recebe `origem=visao-geral`, `data_inicio`, `data_fim` e `periodo`, preserva o intervalo inicial e o libera ao alterar/limpar filtros. O retorno usa o fluxo existente de `indicador.html`. Não há alteração de API ou SQL nesta entrega.
+
+Validação local com dados simulados, sem representar resultados reais:
+
+- `node tests/overview-factory.cjs`: média, soma, ausências, zeros, datas, metas e faixas de cor.
+- `node tests/overview-sector-layout.cjs`: página real no Chrome via Playwright, tamanhos de tela, ausência de cortes/rolagem, movimentação de Salomé, fx, histórico e destino com datas.
+- No projeto `bi-fabrica-racao`, `node tests/diario-paradas-ui.cjs <pasta-do-jsdom>`: intervalo herdado, liberação ao limpar filtros, modos e falhas isoladas.
+
