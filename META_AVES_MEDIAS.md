@@ -8,7 +8,7 @@ A base é a mesma do calendário: tabelas PCP de diário da indústria, turnos e
 
 ## Histórico
 
-`assets/js/mapa-calor.js` recebe `meta` de cada ponto da API, sem recalcular uma média de metas no navegador. Para os dois indicadores, exibe uma série Meta dourada tracejada, em degraus, com as metas individuais de cada mês, semana ou dia. `null` permanece sem ponto e sem conexão através da lacuna. O eixo inclui os valores dessas metas. Os outros indicadores mantêm suas linhas de meta anteriores. A navegação para o calendário não mudou.
+`assets/js/mapa-calor.js` recebe `meta` de cada ponto da API, sem recalcular uma média de metas no navegador. Para os dois indicadores, exibe uma série Meta dourada tracejada, com segmentos diretos e valores acima dos pontos, preservando a cor e a espessura, com as metas individuais de cada mês, semana ou dia. `null` permanece sem ponto e sem conexão através da lacuna. O eixo inclui os valores dessas metas. Os outros indicadores mantêm suas linhas de meta anteriores. A navegação para o calendário não mudou.
 
 ## Instalação
 

@@ -49,9 +49,9 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
    for(const company of ['pcp_10','pcp_111']){
     await page.locator('[data-sector='+company+'] [data-metric=aves_media]').click();await page.locator('.heat-history-dialog[open]').waitFor();
     await page.waitForFunction(()=>{const c=echarts.getInstanceByDom(document.querySelector('#metricHistoryChart'));return c?.getOption().series.some(s=>s.name==='Meta');});
-    const chart=await page.locator('#metricHistoryChart').evaluate(el=>{const s=echarts.getInstanceByDom(el).getOption().series;return {targets:s.find(s=>s.name==='Meta').data,connect:s.find(s=>s.name==='Meta').connectNulls,step:s.find(s=>s.name==='Meta').step,flat:s[0].markLine?.data||[]};});
+    const chart=await page.locator('#metricHistoryChart').evaluate(el=>{const s=echarts.getInstanceByDom(el).getOption().series;return {targets:s.find(s=>s.name==='Meta').data,connect:s.find(s=>s.name==='Meta').connectNulls,step:s.find(s=>s.name==='Meta').step,label:s.find(s=>s.name==='Meta').label.show,color:s.find(s=>s.name==='Meta').lineStyle.color,flat:s[0].markLine?.data||[]};});
     const expected=view==='corrente'?(company==='pcp_10'?[90000,1340000/13]:[70000,80000]):view==='semana'?(company==='pcp_10'?[100000,103000]:[70000,80000]):(company==='pcp_10'?[110000,65000]:[80000,75000]);
-    assert.deepEqual(chart.targets.filter(v=>v!=null),expected);assert.equal(chart.connect,false);assert.equal(chart.step,'middle');assert.deepEqual(chart.flat,[]);
+    assert.deepEqual(chart.targets.filter(v=>v!=null),expected);assert.equal(chart.connect,false);assert.equal(chart.step,false);assert.equal(chart.label,true);assert.equal(chart.color,'#ac8642');assert.deepEqual(chart.flat,[]);
     if(view==='corrente')assert.equal(chart.targets.at(-3),null);
     const destination=new URL(new URL(await page.locator('#metricIndicatorLink').getAttribute('href'),'http://localhost/').searchParams.get('destino'));assert.equal(destination.searchParams.get('indicador'),'aves_media');assert.equal(destination.searchParams.get('relatorio'),'g8');assert.equal(destination.searchParams.get('unidade'),company==='pcp_10'?'10':'111');
     await page.locator('#metricHistoryClose').click();
