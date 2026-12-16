@@ -8,7 +8,7 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  try{
-  const page=await browser.newPage({viewport:{width:1800,height:1000}}),errors=[];let withoutMatrices=false;
+  const page=await browser.newPage({viewport:{width:1800,height:1000}}),errors=[];let withoutMatrices=false,historyFixtures=false;
   page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date('2026-12-10T12:00:00-03:00')});await page.addInitScript(()=>sessionStorage.setItem('granjabi_auth_token','synthetic-only'));
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
@@ -24,6 +24,11 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
     else if(url.pathname.endsWith('/diario')){const dates=['2026-12-01','2026-12-02','2026-12-03','2026-12-10'];payload=url.searchParams.has('linhas')?{contrato:'diario-fabrica-series-v1',periodos:dates,linhas:[{id:'indicador:transporte:ocupacao_carga',valores:Object.fromEntries(dates.map((d,i)=>[d,[90,95,100,1][i]]))}]}:{contrato:'diario-fabrica-v1',periodos:dates,linhas:[{codigo:'257',valores:Object.fromEntries(dates.map(d=>[d,1]))}]};}
     else if(url.pathname.endsWith('/paradas_producao_dias_atuais'))payload={esquema:'fabrica_racao',tabela:'paradas_producao_dias_atuais',pagina:1,tamanho:500,total:2,total_paginas:1,dados:[{empresa_codigo:'1',unidade_codigo:'53',data_referencia:'2026-12-01',minutos:10},{empresa_codigo:'1',unidade_codigo:'53',data_referencia:'2026-12-03',minutos:5}]};
     else return route.fulfill({status:404,body:'{}'});
+    if(historyFixtures&&url.searchParams.has('mapa_calor')){
+     const view=url.searchParams.get('mapa_calor'),keys=view==='semana'?['2026-11-30','2026-12-07']:view==='dia'?['2026-12-01','2026-12-02']:['2026-10-01','2026-11-01','2026-12-01'];
+     const targets=view==='semana'?[[100000,103000],[70000,80000]]:view==='dia'?[[110000,65000],[80000,75000]]:[[null,90000,1340000/13],[null,70000,80000]];
+     payload={...payload,periodos:keys.map((chave,i)=>({chave,rotulo:chave,setores:sectors.map(sector=>{const company=['pcp_10','pcp_111'].indexOf(sector.id);if(company<0)return sector;return {...sector,indicadores:sector.indicadores.map(m=>m.id!=='aves_media'?m:{...m,meta:targets[company][i],valor:targets[company][i]==null?null:100165,unidade:'aves/dia',decimais:0})};})}))};
+    }
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
    }
    return route.fulfill({status:404,body:''});
@@ -38,6 +43,21 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
   await page.locator('[data-metric=factory_stops]').click();await page.locator('.factory-history-chart canvas').waitFor();assert.equal(await page.locator('.heat-history-dialog[open] .heat-history-scroll').count(),1);assert.equal(await page.locator('.heat-history-dialog[open]').evaluate(el=>echarts.getInstanceByDom(el.querySelector('.factory-history-chart')).getOption().dataZoom.some(z=>z.type==='slider')),false);const full=new URL(new URL(await page.locator('.factory-history-actions a').getAttribute('href'),'http://localhost/').searchParams.get('destino'));assert.equal(full.pathname,'/bi-fabrica-racao/diario-da-fabrica.html');assert.equal(full.searchParams.get('data_inicio'),'2026-12-01');assert.equal(full.searchParams.get('data_fim'),'2026-12-09');await page.locator('.factory-history-actions button:not(.if-button)').click();
   assert.equal(await page.locator('.heat-sector-stack--matrizes > [data-sector=matrizes]').count(),1);assert.equal(await page.locator('.heat-sector-stack--matrizes > [data-sector=fabrica_racao]').count(),1);assert.equal(await page.locator('#heatMap > [data-sector=logistica]').count(),1);
   const order=await page.locator('#heatMap > *').evaluateAll(nodes=>nodes.map(n=>n.dataset.sector||'matrizes-fabrica'));assert.deepEqual(order,['matrizes-fabrica','producao_frango','pcp_10','pcp_111','logistica']);
+  historyFixtures=true;await page.reload();await page.locator('[data-sector=pcp_10] [data-metric=aves_media]').waitFor();
+  for(const view of ['corrente','semana','dia']){
+   if(view!=='corrente'){await page.locator('[data-mode='+view+']').click();await page.waitForFunction(key=>document.querySelector('#heatPeriod')?.value===key,view==='semana'?'2026-12-07':'2026-12-02');}
+   for(const company of ['pcp_10','pcp_111']){
+    await page.locator('[data-sector='+company+'] [data-metric=aves_media]').click();await page.locator('.heat-history-dialog[open]').waitFor();
+    await page.waitForFunction(()=>{const c=echarts.getInstanceByDom(document.querySelector('#metricHistoryChart'));return c?.getOption().series.some(s=>s.name==='Meta');});
+    const chart=await page.locator('#metricHistoryChart').evaluate(el=>{const s=echarts.getInstanceByDom(el).getOption().series;return {targets:s.find(s=>s.name==='Meta').data,connect:s.find(s=>s.name==='Meta').connectNulls,step:s.find(s=>s.name==='Meta').step,flat:s[0].markLine?.data||[]};});
+    const expected=view==='corrente'?(company==='pcp_10'?[90000,1340000/13]:[70000,80000]):view==='semana'?(company==='pcp_10'?[100000,103000]:[70000,80000]):(company==='pcp_10'?[110000,65000]:[80000,75000]);
+    assert.deepEqual(chart.targets.filter(v=>v!=null),expected);assert.equal(chart.connect,false);assert.equal(chart.step,'middle');assert.deepEqual(chart.flat,[]);
+    if(view==='corrente')assert.equal(chart.targets.at(-3),null);
+    const destination=new URL(new URL(await page.locator('#metricIndicatorLink').getAttribute('href'),'http://localhost/').searchParams.get('destino'));assert.equal(destination.searchParams.get('indicador'),'aves_media');assert.equal(destination.searchParams.get('relatorio'),'g8');assert.equal(destination.searchParams.get('unidade'),company==='pcp_10'?'10':'111');
+    await page.locator('#metricHistoryClose').click();
+   }
+  }
+  historyFixtures=false;await page.reload();await page.locator('[data-sector=fabrica_racao]').waitFor();
   for(const width of [1800,1440,1100,768,390]){
    await page.setViewportSize({width,height:1000});
    const result=await page.evaluate(()=>{

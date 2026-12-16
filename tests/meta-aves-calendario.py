@@ -74,6 +74,21 @@ class CalendarTargetTests(unittest.TestCase):
         self.assertEqual(self.result(period=d,mode='dia')['meta_media'],65000)
         self.assertEqual(self.result()['meta_total'],self.calendar('10',self.days))
 
+    def test_second_month_both_companies_calendar_parity(self):
+        december = {company:self.result(company)['meta_media'] for company in ('10','111')}
+        self.days = [date(2026,11,2)+timedelta(days=i) for i in range(6)]
+        self.heads = [{'data':d,'empresa':name,'descricao':'Cabeças','secao':'Abate - Total','quantidade':90000}
+                      for name in ('Ave Nova','Real Alimentos') for d in self.days]
+        self.shifts = [{'data':d,'empresa':'Ave Nova','turno_codigo':turn,'secao':'Abate - Total','quantidade':45000}
+                       for d in self.days for turn in ('1','2') if turn=='1' or d.weekday()!=5]
+        self.targets = {('2026-11-01',code):60000 if code.startswith('PROD_RA') else 55000 if code.endswith('SAB') else 45000
+                        for (_,code) in self.targets}
+        for company in ('10','111'):
+            result=self.result(company,period=date(2026,11,1),start=date(2026,11,1),end=date(2026,11,30))
+            self.assertEqual(result['meta_total'],self.calendar(company,self.days))
+            self.assertNotEqual(result['meta_media'],december[company])
+            self.assertEqual(result['dias_produzidos'],6)
+
 
 if __name__=='__main__':
     unittest.main()
