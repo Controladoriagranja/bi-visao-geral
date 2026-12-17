@@ -5,8 +5,8 @@ window.ProducaoFormulaData = (() => {
   const bands=Object.freeze([
     Object.freeze({key:'within',label:'Dentro da faixa',limit:1,range:'≤ 1%',color:'#00843D'}),
     Object.freeze({key:'acceptable',label:'Aceitável',limit:3,range:'> 1% a 3%',color:'#FFE600'}),
-    Object.freeze({key:'outside',label:'Fora da faixa',limit:5,range:'> 3% a 5%',color:'#EA580C'}),
-    Object.freeze({key:'alert',label:'Alerta',limit:Infinity,range:'> 5%',color:'#DC2626'})
+    Object.freeze({key:'outside',label:'Alerta',limit:5,range:'> 3% a 5%',color:'#EA580C'}),
+    Object.freeze({key:'alert',label:'Fora da faixa',limit:Infinity,range:'> 5%',color:'#DC2626'})
   ]);
   function classify(value){
     if(!Number.isFinite(value))return {value:null,status:'unavailable',label:'Sem base de cálculo'};
