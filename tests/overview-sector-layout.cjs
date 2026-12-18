@@ -8,15 +8,18 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
  try{
-  const page=await browser.newPage({viewport:{width:1800,height:1000}}),errors=[];let withoutMatrices=false,historyFixtures=false;
+  const page=await browser.newPage({viewport:{width:1800,height:1000}}),errors=[];let withoutMatrices=false,historyFixtures=false,holdMain=true,holdEfficiency=true,releaseMain,releaseEfficiency,failNext=false;
   page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date('2026-12-10T12:00:00-03:00')});await page.addInitScript(()=>sessionStorage.setItem('granjabi_auth_token','synthetic-only'));
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.hostname==='localhost'){
-    const name=url.pathname.slice(1)||'index.html',file=path.join(root,name),type=name.endsWith('.html')?'text/html':name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':name.endsWith('.woff2')?'font/woff2':'application/octet-stream';
+    const name=url.pathname.slice(1)||'index.html',file=path.join(root,name),type=name.endsWith('.html')?'text/html':name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':name.endsWith('.woff2')?'font/woff2':'application/octet-stream';
     try{return route.fulfill({status:200,contentType:type,body:fs.readFileSync(file)});}catch{return route.fulfill({status:404,body:''});}
    }
    if(url.hostname.endsWith('workers.dev')){
+    if(url.searchParams.has('mapa_calor')&&holdMain){holdMain=false;await new Promise(resolve=>releaseMain=resolve);}
+    if(url.pathname.includes('eficiencia-abate')&&holdEfficiency){holdEfficiency=false;await new Promise(resolve=>releaseEfficiency=resolve);}
+    if(url.searchParams.has('mapa_calor')&&failNext){failNext=false;return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({detail:'Simulated access error'})});}
     let payload;
     if(url.searchParams.has('mapa_calor'))payload={ok:true,admin:true,inicio:'2026-12-01',fim:'2026-12-09',atualizado_em:'2026-12-10T07:00:00-03:00',periodos:[{chave:'2026-12-01',rotulo:'12/2026',lotes:2,setores:withoutMatrices?sectors.filter(s=>s.id!=='matrizes'):sectors}],custos_fabrica_racao:[{planta_codigo:'3',nome:'Fábrica Ração Igaratinga',ano:2026,mes:10,custo_total_kg:1.75},{planta_codigo:'5',nome:'Fábrica Ração Salomé',ano:2026,mes:10,custo_total_kg:1.54}]};
     else if(url.pathname.includes('eficiencia-abate'))payload={ok:true,contrato:'eficiencia-abate-v1',revisao_formulas:'eficiencia-capacidade-v3',dias:['10','111'].map(unidade=>({unidade,data:'2026-12-01',aves_abatidas_liquidas:70,capacidade_nominal_aves:100}))};
@@ -33,7 +36,11 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
    }
    return route.fulfill({status:404,body:''});
   });
-  await page.goto('http://localhost/index.html');await page.locator('[data-sector=fabrica_racao]').waitFor();await page.waitForFunction(()=>document.querySelector('.heat-mixing .heat-value')?.textContent==='1,00%');
+  await page.goto('http://localhost/index.html');await page.locator('#heatLoading:not([hidden])').waitFor();assert.equal(await page.locator('#heatContent').isVisible(),false);assert.ok(releaseMain);
+  await page.waitForFunction(()=>document.querySelector('#heatLoading img')?.naturalWidth>0);
+  for(const theme of ['light','dark']){await page.setViewportSize({width:390,height:844});await page.emulateMedia({colorScheme:theme==='light'?'dark':'light'});await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await page.clock.runFor(1400);const image=await page.locator('#heatLoading img').evaluate(el=>{const r=el.getBoundingClientRect();return {scheme:getComputedStyle(el).colorScheme,left:r.left,right:r.right,center:r.top+r.height/2};});assert.equal(image.scheme,theme);assert.ok(image.left>=0&&image.right<=390);assert.ok(Math.abs(image.center-422)<30);await page.screenshot({path:path.join(root,'outputs/loading-mobile-'+theme+'.png')});}
+  await page.setViewportSize({width:1800,height:1000});await page.emulateMedia({colorScheme:'light'});await page.evaluate(()=>document.documentElement.dataset.theme='light');
+  releaseMain();await page.locator('[data-sector=fabrica_racao]').waitFor();await page.locator('#heatLoading[hidden]').waitFor({state:'attached'});assert.equal(await page.locator('#heatStatus').isVisible(),false);await page.locator('#apiFilterProgress:not(.hidden)').waitFor();assert.ok(releaseEfficiency);assert.match(await page.locator('[data-sector=pcp_10] [data-metric=eficiencia] .heat-situation').textContent(),/Carregando/);releaseEfficiency();await page.waitForFunction(()=>!document.querySelector('[data-sector=pcp_10] [data-metric=eficiencia] .heat-situation')?.textContent.includes('Carregando'));await page.waitForFunction(()=>document.querySelector('.heat-mixing .heat-value')?.textContent==='1,00%');
   await page.waitForFunction(()=>document.querySelector('[data-metric=factory_occupation] .heat-value')?.textContent==='95,00 %');
   assert.equal(await page.locator('[data-metric=factory_stops] .heat-value').textContent(),'5,0min/dia');
   assert.equal(await page.locator('[data-sector=matrizes] .heat-tile').count(),3);assert.equal(await page.locator('[data-sector=fabrica_racao] .heat-tile').count(),4);
@@ -76,6 +83,7 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
    if(width===1800){await page.locator('#heatMap').screenshot({path:path.join(root,'outputs/overview-matrizes-fabrica.png')});await page.locator('.heat-sector-stack--matrizes').screenshot({path:path.join(root,'outputs/overview-primeira-coluna.png')});}
   }
   await page.setViewportSize({width:1800,height:1000});withoutMatrices=true;await page.reload();await page.locator('[data-sector=fabrica_racao]').waitFor();assert.equal(await page.locator('#heatMap > [data-sector=fabrica_racao]').count(),1);assert.equal(await page.locator('#heatMap > [data-sector=logistica]').count(),1);
+  failNext=true;await page.locator('#heatRefresh').click();await page.locator('#heatStatus.heat-failure').waitFor();await page.locator('#heatLoading[hidden]').waitFor({state:'attached'});assert.equal(await page.locator('#heatContent').isVisible(),false);
   assert.deepEqual(errors,[]);console.log('PASS: real dashboard render, matrices/factory first column, logistics independent, shared desktop height, responsive text, missing-matrices fallback');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 126" width="360" height="126" role="img" aria-labelledby="loader-title">
+  <title id="loader-title">Carregando</title>
+  <style>
+    svg { color-scheme: light dark; --ink: #d8202b; --label: #414854; }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #ff5964; --label: #e5e7eb; }
+    }
+    svg[data-theme="light"] { --ink: #d8202b; --label: #414854; }
+    svg[data-theme="dark"] { --ink: #ff5964; --label: #e5e7eb; }
+    .art { fill:none;stroke:var(--ink);stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round; }
+    .trace { stroke-dasharray:1; stroke-dashoffset:1; animation:draw 4s ease-in-out infinite both; }
+    .first {animation-delay:0s}
+    .second {animation-delay:.55s}
+    .third {animation-delay:1.1s}
+    .fourth {animation-delay:1.65s}
+    @keyframes draw {
+      0% { stroke-dashoffset:1; opacity:1 }
+      38%, 82% { stroke-dashoffset:0; opacity:1 }
+      98%,100% { stroke-dashoffset:0; opacity:0 }
+    }
+    .label {fill:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;font-weight:500}
+    @media(prefers-reduced-motion:reduce){.trace{animation:none;stroke-dashoffset:0;opacity:1}}
+  </style>
+  <g class="art" transform="translate(9 4)">
+    <!-- An original arrangement: nest, chick, adult bird and growing indicators. -->
+    <path class="trace first" pathLength="1" d="M11 110 H30 Q38 110 43 105 Q30 100 26 94 M26 94 Q52 99 78 94 Q74 106 62 109 H84"/>
+    <path class="trace first" pathLength="1" d="M40 94 C32 81 46 57 52 57 C59 57 73 81 64 94 M48 78 L54 82 L50 87"/>
+    <path class="trace second" pathLength="1" d="M84 110 H112 V102 C100 97 97 86 103 77 Q109 70 117 70 Q121 56 132 57 Q143 58 146 70 L155 74 L145 79 Q145 90 136 97 L130 101 V110 H158"/>
+    <path class="trace second" pathLength="1" d="M104 77 Q112 88 125 85 Q127 94 118 97 M137 68 h.1"/>
+    <path class="trace third" pathLength="1" d="M158 110 H185 L193 96 Q169 91 166 71 Q163 57 154 47 Q169 50 182 62 Q196 73 211 63 Q222 54 226 38 Q231 26 243 29 Q249 31 250 40 L261 45 L250 51 Q248 67 242 79 Q233 94 216 97 L222 110 H260"/>
+    <path class="trace third" pathLength="1" d="M226 37 Q221 28 225 20 Q232 21 234 28 Q238 16 244 20 Q248 22 249 30 M248 51 Q258 58 251 64 Q245 65 245 58 M240 39 h.1 M182 78 Q204 69 225 77 Q216 91 201 92 Q189 91 182 78"/>
+    <path class="trace fourth" pathLength="1" d="M260 110 H276 V97 H287 V110 H294 V86 H305 V110 H312 V72 H323 V110 H334"/>
+  </g>
+</svg>

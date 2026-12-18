@@ -354,3 +354,9 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-factory .heat-factory-metric h3{font-size:11px;line-height:1.2;margin:0;min-height:0}
 .heat-factory .heat-factory-metric .heat-target,.heat-factory .heat-factory-metric .heat-situation{font-size:9px;line-height:1.2}
 .factory-history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.heat-loading{position:fixed;inset:0;z-index:40;display:grid;place-items:center;pointer-events:none;padding:24px;box-sizing:border-box;background:color-mix(in srgb,var(--background,#f7f5f2) 94%,transparent)}
+.heat-loading img{display:block;width:clamp(200px,72vw,480px);max-width:100%;height:auto;color-scheme:light}
+:root[data-theme="dark"] .heat-loading img{color-scheme:dark}
+@media(max-width:767px){.heat-loading{padding:24px 20px;padding-bottom:max(24px,env(safe-area-inset-bottom))}.heat-loading img{width:min(340px,82vw)}}
+.heat-loading[hidden]{display:none}
+.heat-status:not(.heat-failure){display:none}

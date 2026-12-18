@@ -102,5 +102,57 @@ if(scrollSpan){
  scroll.scrollLeft=scroll.scrollWidth;
 }
 }catch(e){if(e.name==='AbortError'||id!==historyGeneration)return;$('metricHistoryStatus').textContent='Não foi possível consultar o histórico. '+(e.message||'Tente novamente.');}}
-async function load(){if(window.PortalFilterUI?.defer(()=>load(),2))return;OverviewMixing.cancel();const id=++generation;controller?.abort();controller=new AbortController();$('heatStatus').textContent='Aplicando filtros…';$('heatStatus').classList.remove('heat-error');try{const base=await apiGet(APP_CONFIG.endpoints.desempenho,{mapa_calor:mode,ano:$('heatYear').value,mes:$('heatMonth').value},{signal:controller.signal});if(id!==generation)return;const data=await OverviewEfficiency.enrich(base,mode,controller.signal);if(id!==generation)return;payload=data;$('heatContent').hidden=!data.periodos.length&&!data.custos_fabrica_racao?.length;$('heatStatus').textContent=data.periodos.length?'Consulta concluída · '+data.inicio.split('-').reverse().join('/')+' a '+data.fim.split('-').reverse().join('/'):'Sem dados no período selecionado.';if(data.indisponibilidades?.length){$('heatStatus').classList.add('heat-error');$('heatStatus').textContent+=' · Indisponível no momento: '+data.indisponibilidades.map(item=>item.setor).join(', ')+'. Os demais setores estão disponíveis.';}if(data.eficiencia_erro)$('heatStatus').textContent+=' ? Eficiência indisponível: '+data.eficiencia_erro;$('heatUpdated').textContent=dateText(data.atualizado_em);$('heatPeriod').replaceChildren(...data.periodos.map(p=>new Option(p.rotulo,p.chave)));if(data.periodos.length)$('heatPeriod').value=!restoredPeriod&&data.periodos.some(p=>p.chave===returnState.get('periodo'))?returnState.get('periodo'):data.periodos.at(-1).chave;restoredPeriod=true;$('heatPeriodField').hidden=mode==='corrente';selectPeriod();}catch(e){if(e.name==='AbortError'||id!==generation)return;const keep=payload&&![401,403].includes(e.status)&&e.code!=='SESSION_CHANGED';if(!keep)payload=null;$('heatContent').hidden=!keep;$('heatStatus').classList.add('heat-error');$('heatStatus').textContent=(keep?'Mantida a última consulta confirmada; os novos filtros ainda não foram aplicados. ':'')+(e.status===403?'Acesso restrito aos usuários autorizados durante o desenvolvimento.':e.message);} }
+let loadingFrame=0;
+function centerLoading(show,id=generation){
+ cancelAnimationFrame(loadingFrame);
+ const overlay=$('heatLoading');if(!overlay)return;
+ if(show)overlay.hidden=false;
+ else loadingFrame=requestAnimationFrame(()=>{if(id===generation)overlay.hidden=true;});
+}
+function applyEfficiency(data,id){
+ if(id!==generation)return;
+ payload=data;
+ const row=payload.periodos.find(p=>p.chave===$('heatPeriod').value);
+ for(const sector of row?sectors(row):[]){
+  if(!['pcp_10','pcp_111'].includes(sector.id))continue;
+  const metric=sector.indicadores.find(m=>m.id==='eficiencia');
+  const current=$('heatMap').querySelector('[data-sector="'+sector.id+'"] [data-metric="eficiencia"]');
+  if(metric&&current)current.replaceWith(makeTile(metric,row,sector.id));
+ }
+}
+async function load(){
+ if(window.PortalFilterUI?.defer(()=>load(),2))return;
+ OverviewMixing.cancel();const id=++generation;controller?.abort();controller=new AbortController();
+ const signal=controller.signal,view=mode;
+ centerLoading(true,id);$('heatStatus').textContent='';$('heatStatus').classList.remove('heat-error','heat-failure');
+ try{
+  const base=await apiGet(APP_CONFIG.endpoints.desempenho,{mapa_calor:view,ano:$('heatYear').value,mes:$('heatMonth').value},{signal});
+  if(id!==generation)return;
+  // Render the first confirmed response now; complementary indicators load independently.
+  const data=OverviewEfficiency.combine(base,null,view,'Carregando\u2026');
+  data.eficiencia_erro=null;
+  for(const period of data.periodos)for(const sector of period.setores||[])for(const metric of sector.indicadores||[]){
+   if(['pcp_10','pcp_111'].includes(sector.id)&&metric.id==='eficiencia')metric.situacao='Carregando\u2026';
+  }
+  payload=data;$('heatContent').hidden=!data.periodos.length&&!data.custos_fabrica_racao?.length;
+  $('heatUpdated').textContent=dateText(data.atualizado_em);
+  $('heatPeriod').replaceChildren(...data.periodos.map(p=>new Option(p.rotulo,p.chave)));
+  if(data.periodos.length)$('heatPeriod').value=!restoredPeriod&&data.periodos.some(p=>p.chave===returnState.get('periodo'))?returnState.get('periodo'):data.periodos.at(-1).chave;
+  restoredPeriod=true;$('heatPeriodField').hidden=view==='corrente';selectPeriod();centerLoading(false,id);
+  if(!data.periodos.length&&!data.custos_fabrica_racao?.length){$('heatStatus').classList.add('heat-failure');$('heatStatus').textContent='Sem dados no per\u00edodo selecionado.';}
+  void OverviewEfficiency.enrich(base,view,signal).then(answer=>applyEfficiency(answer,id)).catch(error=>{
+   if(id!==generation||error.name==='AbortError')return;
+   if([401,403].includes(error.status)||error.code==='SESSION_CHANGED'){
+    payload=null;$('heatContent').hidden=true;$('heatStatus').classList.add('heat-error','heat-failure');$('heatStatus').textContent=error.message;
+   }
+  });
+ }catch(e){
+  if(id!==generation)return;
+  centerLoading(false,id);
+  if(e.name==='AbortError')return;
+  const keep=payload&&![401,403].includes(e.status)&&e.code!=='SESSION_CHANGED';if(!keep)payload=null;
+  $('heatContent').hidden=!keep;$('heatStatus').classList.add('heat-error','heat-failure');
+  $('heatStatus').textContent=(keep?'Mantida a \u00faltima consulta confirmada; os novos filtros ainda n\u00e3o foram aplicados. ':'')+(e.status===403?'Acesso restrito aos usu\u00e1rios autorizados durante o desenvolvimento.':e.message);
+ }
+}
 window.PortalFilterUI?.setApplyTask(()=>load());for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;if(mode==='corrente'){$('heatYear').value=nowYear;$('heatMonth').value=nowMonth;$('heatPeriodField').hidden=true;}$('heatMonthField').hidden=mode==='semana'||mode==='mes';for(const btn of document.querySelectorAll('[data-mode]'))btn.setAttribute('aria-pressed',String(btn===b));load();};$('heatPeriod').onchange=()=>{if(!window.PortalFilterUI?.defer(()=>selectPeriod(),1))selectPeriod();};$('heatYear').onchange=load;$('heatMonth').onchange=load;$('heatRefresh').onclick=()=>{OverviewMixing.invalidate();OverviewFactory.invalidate();load();};load();})();

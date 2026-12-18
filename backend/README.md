@@ -20,3 +20,8 @@ O retorno preserva ano, mês, modo e período da Visão Geral.
 Validação local da consulta em PostgreSQL/PGlite:
 `node tests/overview-complemento-sql.mjs` (a partir de bi-visao-geral).
 Os dados desse teste são sintéticos; seu percentual não é resultado de produção.
+
+
+## Produção de Ovos ponderada — 18/12/2026
+
+Copiar também `bi_generic/mapa_calor_matrizes.py` desta pasta para a API instalada e reiniciar pelo procedimento habitual. Baseado na versão api_zootecnico(22). Produção agora usa prod_real_pct ponderado por saldo_femeas; STD usa prod_std_pct com o mesmo peso. Dia, semana, mês, corrente e histórico consolidam as linhas originais do período, sem média dos agregados. Sem alteração de banco. O frontend apresenta os valores, a meta e a fórmula enviados pelo serviço. Esta mudança local requer instalação na API para chegar ao Visão Geral online.
