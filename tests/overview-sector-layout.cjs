@@ -30,7 +30,7 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
     if(historyFixtures&&url.searchParams.has('mapa_calor')){
      const view=url.searchParams.get('mapa_calor'),keys=view==='semana'?['2026-11-30','2026-12-07']:view==='dia'?['2026-12-01','2026-12-02']:['2026-10-01','2026-11-01','2026-12-01'];
      const targets=view==='semana'?[[100000,103000],[70000,80000]]:view==='dia'?[[110000,65000],[80000,75000]]:[[null,90000,1340000/13],[null,70000,80000]];
-     payload={...payload,periodos:keys.map((chave,i)=>({chave,rotulo:chave,setores:sectors.map(sector=>{const company=['pcp_10','pcp_111'].indexOf(sector.id);if(company<0)return sector;return {...sector,indicadores:sector.indicadores.map(m=>m.id!=='aves_media'?m:{...m,meta:targets[company][i],valor:targets[company][i]==null?null:100165,unidade:'aves/dia',decimais:0})};})}))};
+     payload={...payload,periodos:keys.map((chave,i)=>({chave,rotulo:chave,setores:sectors.map(sector=>{const company=['pcp_10','pcp_111'].indexOf(sector.id);if(sector.id==='matrizes'){const std=view==='semana'?[72,83]:view==='dia'?[75,0]:[null,76,79];return {...sector,indicadores:sector.indicadores.map(m=>m.id==='producao_ovos'?{...m,meta:std[i]}:m)};}if(company<0)return sector;return {...sector,indicadores:sector.indicadores.map(m=>m.id!=='aves_media'?m:{...m,meta:targets[company][i],valor:targets[company][i]==null?null:100165,unidade:'aves/dia',decimais:0})};})}))};
     }
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
    }
@@ -69,6 +69,13 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
     const destination=new URL(new URL(await page.locator('#metricIndicatorLink').getAttribute('href'),'http://localhost/').searchParams.get('destino'));assert.equal(destination.searchParams.get('indicador'),'aves_media');assert.equal(destination.searchParams.get('relatorio'),'g8');assert.equal(destination.searchParams.get('unidade'),company==='pcp_10'?'10':'111');
     await page.locator('#metricHistoryClose').click();
    }
+   await page.locator('[data-sector=matrizes] [data-metric=producao_ovos]').click();
+   await page.waitForFunction(()=>echarts.getInstanceByDom(document.getElementById('metricHistoryChart'))?.getOption().series.some(s=>s.name==='STD Produção de Ovos'));
+   const eggs=await page.locator('#metricHistoryChart').evaluate(el=>{const o=echarts.getInstanceByDom(el).getOption(),s=o.series.find(s=>s.name==='STD Produção de Ovos');return {targets:s.data,flat:o.series[0].markLine.data,connect:s.connectNulls,legend:o.legend[0].data,tooltip:o.tooltip[0].valueFormatter(76)};});
+   assert.deepEqual(eggs.targets.filter(v=>v!=null),view==='dia'?[75,0]:view==='semana'?[72,83]:[76,79]);
+   assert.deepEqual(eggs.flat,[]);assert.equal(eggs.connect,false);assert.ok(eggs.legend.includes('STD Produção de Ovos'));assert.equal(eggs.tooltip,'76,00 %');
+   if(view==='corrente'){assert.equal(eggs.targets.at(-3),null);await page.clock.runFor(500);await page.locator('.heat-history-dialog[open]').screenshot({path:path.join(root,'outputs/std-producao-periodo.png')});}
+   await page.locator('#metricHistoryClose').click();
   }
   historyFixtures=false;await page.reload();await page.locator('[data-sector=fabrica_racao]').waitFor();
   for(const width of [1800,1440,1100,768,390]){
@@ -84,6 +91,6 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
   }
   await page.setViewportSize({width:1800,height:1000});withoutMatrices=true;await page.reload();await page.locator('[data-sector=fabrica_racao]').waitFor();assert.equal(await page.locator('#heatMap > [data-sector=fabrica_racao]').count(),1);assert.equal(await page.locator('#heatMap > [data-sector=logistica]').count(),1);
   failNext=true;await page.locator('#heatRefresh').click();await page.locator('#heatStatus.heat-failure').waitFor();await page.locator('#heatLoading[hidden]').waitFor({state:'attached'});assert.equal(await page.locator('#heatContent').isVisible(),false);
-  assert.deepEqual(errors,[]);console.log('PASS: real dashboard render, matrices/factory first column, logistics independent, shared desktop height, responsive text, missing-matrices fallback');
+  assert.deepEqual(errors,[]);console.log('PASS: real dashboard render, matrices/factory first column, logistics independent, shared desktop height, responsive text, missing-matrices fallback; egg STD per month/week/day, zero and missing targets');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
