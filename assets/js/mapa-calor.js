@@ -5,7 +5,7 @@ const metricValue=(metric,value)=>value==null?'—':metric.unidade==='R$'?Number
 function dailyMetric(metric){
  if(metric.id!=='diarias')return metric;
  const target=5000,value=metric.valor,delta=value==null?null:(value-target)/target*100;
- const [color,situation]=delta==null?['sem-dados','Sem lançamentos no período']:delta<=0?['verde','Meta atingida']:delta<=1?['amarelo','Até 1% acima']:delta<3?['laranja','De 1% a menos de 3% acima']:['vermelho','3% ou mais acima'];
+ const [color,situation]=delta==null?['sem-dados',metric.situacao==='Consulta temporariamente indisponível'?metric.situacao:'Sem lançamentos no período']:delta<=0?['verde','Meta atingida']:delta<=1?['amarelo','Até 1% acima']:delta<3?['laranja','De 1% a menos de 3% acima']:['vermelho','3% ou mais acima'];
  return {...metric,meta:target,desvio:delta,desvio_unidade:'%',cor:color,direcao:'menor',situacao:situation};
 }
 const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});};
