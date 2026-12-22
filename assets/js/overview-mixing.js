@@ -15,7 +15,8 @@ window.OverviewMixing=(()=>{
  function presentation(v){const deviation=v==null?null:v-target;return {deviation:deviation==null?'Sem base':(deviation>0?'+':'')+fmt(deviation).slice(0,-1)+' p.p. vs. meta',situation:v==null?'Sem dados':v>=target?'Meta atingida':'Abaixo da meta'};}
  function range(key,mode,cutoff,lower){
   const d=new Date(key+'T12:00:00Z');let end=key;
-  if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).toISOString().slice(0,10);
+  if(mode==='ano')end=d.getUTCFullYear()+'-12-31';
+  else if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).toISOString().slice(0,10);
   else if(mode==='semana'){d.setUTCDate(d.getUTCDate()+6);end=d.toISOString().slice(0,10);}
   return {inicio:lower&&lower>key?lower:key,fim:cutoff&&cutoff<end?cutoff:end};
  }
@@ -77,11 +78,11 @@ window.OverviewMixing=(()=>{
   })();pending.set(key,job);return job.promise;
  }
  function historyRange(key,mode,cutoff){
-  const monthly=mode==='corrente'||mode==='mes',anchor=new Date(key+'T12:00:00Z'),first=new Date(anchor),last=new Date(anchor);
-  if(monthly){first.setUTCDate(1);first.setUTCMonth(first.getUTCMonth()-11);last.setUTCDate(1);}
+  const monthly=mode==='corrente'||mode==='mes'||mode==='ano',anchor=new Date(key+'T12:00:00Z'),first=new Date(anchor),last=new Date(anchor);
+  if(monthly){first.setUTCDate(1);first.setUTCMonth(mode==='ano'?0:first.getUTCMonth()-11);last.setUTCDate(1);}
   else{first.setUTCDate(1);last.setUTCMonth(last.getUTCMonth()+1,0);if(mode==='semana')first.setUTCDate(first.getUTCDate()-(first.getUTCDay()+6)%7);}
   if(!monthly)last.setTime(new Date((cutoff&&cutoff<last.toISOString().slice(0,10)?cutoff:last.toISOString().slice(0,10))+'T12:00:00Z').getTime());
-  return {inicio:first.toISOString().slice(0,10),fim:monthly?range(key,'mes',cutoff).fim:last.toISOString().slice(0,10),group:monthly?'mes':mode};
+  return {inicio:first.toISOString().slice(0,10),fim:monthly?range(key,mode==='ano'?'ano':'mes',cutoff).fim:last.toISOString().slice(0,10),group:monthly?'mes':mode};
  }
  function history(periods,key,mode,cutoff){
   const period=historyRange(key,mode,cutoff),monthly=period.group==='mes',points=[],first=new Date(period.inicio+'T12:00:00Z'),last=new Date(period.fim+'T12:00:00Z'),found=new Map(periods.map(p=>[p.chave,p.eficiencia_mistura]));
@@ -93,7 +94,7 @@ window.OverviewMixing=(()=>{
   return points;
  }
  async function open(data,context){
-  data.assertSession();const period=range(context.key,context.mode,context.cutoff,context.start),historyPeriod=historyRange(context.key,context.mode,context.cutoff),historyRequest=new AbortController();
+  data.assertSession();const period=contextRange(context),historyPeriod=historyRange(context.key,context.mode,context.cutoff),historyRequest=new AbortController();
   const dialog=document.createElement('dialog');dialog.className='heat-history-dialog';
   dialog.innerHTML='<header><div><h2>Eficiência de Dosagem · Histórico</h2><p>Fábrica de Ração</p></div><div><a class="button">Ir para indicador →</a> <button type="button">Fechar</button></div></header><div class="heat-chart-body"><p class="mix-history-status"></p><div class="mix-history-chart" style="height:340px;width:100%"></div><p>Ordens aprovadas ÷ ordens totais × 100. Períodos sem ordens ficam sem dados.</p></div>';
   const destination='https://controladoriagranja.github.io/bi-fabrica-racao/producao-formula-realizado.html?'+new URLSearchParams({origem:'visao-geral',data_inicio:period.inicio,data_fim:period.fim});
@@ -112,16 +113,29 @@ window.OverviewMixing=(()=>{
   window.addEventListener('resize',resize);
   }catch(error){if(dialog.isConnected&&dialog.open)dialog.querySelector('.mix-history-status').textContent=error.name==='AbortError'?'Consulta cancelada.':error.message;}
  }
+ function contextRange(context){
+  if(!context.selection?.length)return range(context.key,context.mode,context.cutoff,context.start);
+  const intervals=OverviewPeriods.leaves(context.selection).flatMap(row=>OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start));
+  return {inicio:intervals.map(r=>r.inicio).sort()[0],fim:intervals.map(r=>r.fim).sort().at(-1)};
+ }
+ async function selectedQuery(context,signal){
+  const rows=OverviewPeriods.leaves(context.selection).filter(row=>{const p=OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0];return p.inicio<=p.fim;}),answers=await Promise.all(rows.map(async row=>({row,data:await query(OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0],{signal})})));
+  if(!answers.length)return {summary:{eficiencia_mistura:empty()},assertSession(){}};
+  const lookup=new Map(answers.map(({row,data})=>[row.chave,data.summary.eficiencia_mistura]));
+  const mix={value:OverviewPeriods.averageRows(context.selection,row=>lookup.get(row.chave)?.value),totalOrders:0,approvedOrders:0,rejectedOrders:0,unavailableOrders:0};
+  for(const {data}of answers)for(const key of ['totalOrders','approvedOrders','rejectedOrders','unavailableOrders'])mix[key]+=data.summary.eficiencia_mistura[key];
+  return {...answers[0].data,summary:{eficiencia_mistura:mix},assertSession(){for(const {data}of answers)data.assertSession();}};
+ }
  function mount(host,context){
   const section=document.createElement('section');section.className='heat-mixing';
   const tile=document.createElement('button');tile.type='button';tile.className='heat-tile sem-dados';tile.dataset.metric='eficiencia_mistura';tile.setAttribute('aria-haspopup','dialog');
   tile.innerHTML='<h3>Eficiência de Dosagem</h3><div class="heat-value">—</div><p class="heat-target">Meta '+fmt(target)+'</p><span class="heat-deviation" hidden></span><span class="heat-situation">Carregando…</span>';
   const source=document.createElement('p');source.className='heat-mixing-source';source.textContent=context.label;
   section.append(source,tile);host.append(section);
-  const period=range(context.key,context.mode,context.cutoff,context.start),key=JSON.stringify(period);
+  const period=contextRange(context),key=JSON.stringify([period,context.selection]);
   if(cardRequest?.key!==key){cardRequest?.abort();cardRequest=new AbortController();cardRequest.key=key;}
   const id=++mountId;
-  const request=period.inicio>period.fim?Promise.resolve({summary:{eficiencia_mistura:empty()},assertSession(){}}):query(period,{signal:cardRequest.signal});
+  const request=period.inicio>period.fim?Promise.resolve({summary:{eficiencia_mistura:empty()},assertSession(){}}):context.selection?.length?selectedQuery(context,cardRequest.signal):query(period,{signal:cardRequest.signal});
   request.then(data=>{if(!tile.isConnected||id!==mountId)return;data.assertSession();const mix=data.summary.eficiencia_mistura,display=presentation(mix.value);tile.className='heat-tile '+grade(mix.value);tile.querySelector('.heat-value').textContent=fmt(mix.value);tile.querySelector('.heat-deviation').textContent=display.deviation;tile.querySelector('.heat-deviation').hidden=false;tile.querySelector('.heat-situation').textContent=display.situation;tile.title=mix.approvedOrders+' de '+mix.totalOrders+' ordens aprovadas';tile.onclick=()=>open(data,context).catch(error=>{tile.querySelector('.heat-situation').textContent=error.message;});tile.setAttribute('aria-label','Eficiência de Dosagem: '+fmt(mix.value)+'. Meta '+fmt(target)+'. '+display.deviation+'. '+display.situation+'. Abrir histórico');}).catch(error=>{if(tile.isConnected&&id===mountId){tile.querySelector('.heat-situation').textContent=error.name==='AbortError'?'Consulta cancelada':'Eficiência indisponível';tile.title=error.message;}});
  }
  return Object.freeze({grade,historyCeiling,presentation,range,history,historyRange,mount,query,validate,validateEfficiency,cancel,invalidate,timings:()=>latestTiming});

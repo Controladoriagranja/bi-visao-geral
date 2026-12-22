@@ -12,7 +12,11 @@ window.OverviewFactory=(()=>{
  const valueFormat=(v,spec)=>spec.mean?format(v,spec.unit):stopsFormat(v)+' '+spec.unit;
  const targetLabel=spec=>spec.mean?format(spec.target,spec.unit):'30,0 min/dia';
  const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
- function period(context){return OverviewMixing.range(context.key,context.mode,context.cutoff,context.start);}
+ function period(context){
+  if(!context.selection?.length)return OverviewMixing.range(context.key,context.mode,context.cutoff,context.start);
+  const ranges=OverviewPeriods.leaves(context.selection).flatMap(row=>OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start));
+  return {inicio:ranges.map(r=>r.inicio).sort()[0],fim:ranges.map(r=>r.fim).sort().at(-1)};
+ }
  function invalidate(){epoch++;controller.abort();controller=new AbortController();cache.clear();}
  function check(token){if(getPortalToken()!==token)throw Error('A sessão foi alterada. Abra novamente pela Central.');}
  async function read(url,params,options={}){
@@ -55,7 +59,7 @@ window.OverviewFactory=(()=>{
   const snapshots=await Promise.all(months.map(m=>snapshot(m,cutoff)));
   return {days:[...new Set(snapshots.flatMap(s=>s.days))].sort(),occupation:Object.assign({},...snapshots.map(s=>s.occupation)),stops:snapshots.some(s=>s.stopsError)?null:Object.assign({},...snapshots.map(s=>s.stops)),stopsError:snapshots.find(s=>s.stopsError)?.stopsError};
  }
- function fullLink(context){const p=period(context);return OverviewNavigation.link('https://controladoriagranja.github.io/bi-fabrica-racao/diario-da-fabrica.html?'+new URLSearchParams({origem:'visao-geral',data_inicio:p.inicio,data_fim:p.fim,periodo:context.mode==='corrente'?'mes':context.mode}));}
+ function fullLink(context){const p=period(context);return OverviewNavigation.link('https://controladoriagranja.github.io/bi-fabrica-racao/diario-da-fabrica.html?'+new URLSearchParams({origem:'visao-geral',data_inicio:p.inicio,data_fim:p.fim,periodo:context.mode==='corrente'||context.mode==='ano'?'mes':context.mode}));}
  async function open(spec,context){
   const dialog=document.createElement('dialog');dialog.className='heat-history-dialog';
   dialog.innerHTML='<header><div><h2></h2><p>Fábrica de Ração Igaratinga</p></div><div class="factory-history-actions"><a class="button">Ir para indicador →</a><button type="button">Fechar</button></div></header><div class="heat-chart-body"><p role="status">Carregando histórico…</p><div class="factory-history-chart" style="height:340px"></div><p class="factory-history-formula"></p></div>';
@@ -78,7 +82,7 @@ window.OverviewFactory=(()=>{
    tile.innerHTML='<header><h3></h3></header><div class="heat-value">—</div><p class="heat-target"></p><span class="heat-deviation" hidden></span><span class="heat-situation">Carregando…</span>';
    tile.querySelector('h3').textContent=spec.name;tile.querySelector('.heat-target').textContent='Meta '+targetLabel(spec);
    tile.onclick=e=>{if(e.target.closest('[data-formula-id]'))return;void open(spec,context);};tile.onkeydown=e=>{if(e.target===tile&&['Enter',' '].includes(e.key)){e.preventDefault();void open(spec,context);}};host.append(tile);
-   request.then(data=>{if(!tile.isConnected||revision!==epoch)return;check(token);if(!spec.mean&&data.stopsError)throw Error(data.stopsError);const value=aggregate(data,range,spec),status=grade(value,spec,targetFor(data,range,spec));tile.className='heat-tile heat-factory-metric '+status.color;tile.querySelector('.heat-value').textContent=spec.mean?valueFormat(value,spec):stopsFormat(value);if(!spec.mean){const unit=document.createElement('small');unit.textContent=spec.unit;tile.querySelector('.heat-value').append(unit);}const delta=tile.querySelector('.heat-deviation');delta.hidden=false;delta.textContent=status.delta==null?'Sem base':(status.delta>0?'+':'')+format(status.delta,'%')+' vs. meta';tile.querySelector('.heat-situation').textContent=status.situation;tile.setAttribute('aria-label',spec.name+': '+valueFormat(value,spec)+'. Meta '+targetLabel(spec)+'. '+status.situation);}).catch(error=>{if(tile.isConnected){tile.querySelector('.heat-situation').textContent='Indisponível';tile.title=error.message;}});
+   request.then(data=>{if(!tile.isConnected||revision!==epoch)return;check(token);if(!spec.mean&&data.stopsError)throw Error(data.stopsError);const value=context.selection?.length?OverviewPeriods.averageRows(context.selection,row=>aggregate(data,OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0],spec)):aggregate(data,range,spec),status=grade(value,spec,targetFor(data,range,spec));tile.className='heat-tile heat-factory-metric '+status.color;tile.querySelector('.heat-value').textContent=spec.mean?valueFormat(value,spec):stopsFormat(value);if(!spec.mean){const unit=document.createElement('small');unit.textContent=spec.unit;tile.querySelector('.heat-value').append(unit);}const delta=tile.querySelector('.heat-deviation');delta.hidden=false;delta.textContent=status.delta==null?'Sem base':(status.delta>0?'+':'')+format(status.delta,'%')+' vs. meta';tile.querySelector('.heat-situation').textContent=status.situation;tile.setAttribute('aria-label',spec.name+': '+valueFormat(value,spec)+'. Meta '+targetLabel(spec)+'. '+status.situation);}).catch(error=>{if(tile.isConnected){tile.querySelector('.heat-situation').textContent='Indisponível';tile.title=error.message;}});
   }
  }
  return Object.freeze({mount,invalidate,grade,aggregate,targetFor,activeDays,validate,specs,period,fullLink});

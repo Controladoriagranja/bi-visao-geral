@@ -10,6 +10,7 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
  try{
   const page=await browser.newPage({viewport:{width:1800,height:1000}}),errors=[];let withoutMatrices=false,historyFixtures=false,holdMain=true,holdEfficiency=true,releaseMain,releaseEfficiency,failNext=false;
   page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:new Date('2026-12-10T12:00:00-03:00')});await page.addInitScript(()=>sessionStorage.setItem('granjabi_auth_token','synthetic-only'));
+  const initialMainGate=new Promise(resolve=>releaseMain=()=>{holdMain=false;resolve();});
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.hostname==='localhost'){
@@ -17,7 +18,7 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
     try{return route.fulfill({status:200,contentType:type,body:fs.readFileSync(file)});}catch{return route.fulfill({status:404,body:''});}
    }
    if(url.hostname.endsWith('workers.dev')){
-    if(url.searchParams.has('mapa_calor')&&holdMain){holdMain=false;await new Promise(resolve=>releaseMain=resolve);}
+    if(url.searchParams.has('mapa_calor')&&holdMain)await initialMainGate;
     if(url.pathname.includes('eficiencia-abate')&&holdEfficiency){holdEfficiency=false;await new Promise(resolve=>releaseEfficiency=resolve);}
     if(url.searchParams.has('mapa_calor')&&failNext){failNext=false;return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({detail:'Simulated access error'})});}
     let payload;
@@ -31,6 +32,9 @@ const sectors=[sector('matrizes','Matrizes e Incubatório',[metric('eclosao','% 
      const view=url.searchParams.get('mapa_calor'),keys=view==='semana'?['2026-11-30','2026-12-07']:view==='dia'?['2026-12-01','2026-12-02']:['2026-10-01','2026-11-01','2026-12-01'];
      const targets=view==='semana'?[[100000,103000],[70000,80000]]:view==='dia'?[[110000,65000],[80000,75000]]:[[null,90000,1340000/13],[null,70000,80000]];
      payload={...payload,periodos:keys.map((chave,i)=>({chave,rotulo:chave,setores:sectors.map(sector=>{const company=['pcp_10','pcp_111'].indexOf(sector.id);if(sector.id==='matrizes'){const std=view==='semana'?[72,83]:view==='dia'?[75,0]:[null,76,79];return {...sector,indicadores:sector.indicadores.map(m=>m.id==='producao_ovos'?{...m,meta:std[i]}:m)};}if(company<0)return sector;return {...sector,indicadores:sector.indicadores.map(m=>m.id!=='aves_media'?m:{...m,meta:targets[company][i],valor:targets[company][i]==null?null:100165,unidade:'aves/dia',decimais:0})};})}))};
+    }
+    if(url.searchParams.has('etapa')){
+     const stage=url.searchParams.get('etapa');payload={...payload,etapa:stage,custos_fabrica_racao:stage==='fabrica'?payload.custos_fabrica_racao:[],periodos:stage==='fabrica'?[]:payload.periodos.map(p=>({...p,setores:p.setores.filter(s=>stage==='pcp'?s.id.startsWith('pcp_'):s.id===stage)}))};
     }
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
    }

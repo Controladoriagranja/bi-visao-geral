@@ -23,20 +23,42 @@ function costCard(cost,code,label){
  const q=new URLSearchParams({planta_codigo:code});if(cost?.ano)q.set('ano',cost.ano);if(cost?.mes)q.set('mes',cost.mes);
  tile.href=OverviewNavigation.link('https://controladoriagranja.github.io/bi-fabrica-racao/custo-producao.html?'+q);tile.title=label+' \u00b7 '+reference.textContent;tile.append(title,value,reference);return tile;
 }
+function chosenRows(){
+ const rows=OverviewPeriods.options(payload,mode);
+ return mode==='corrente'||mode==='ano'?rows:OverviewPeriods.selected(payload,mode,OverviewPeriods.values($('heatPeriod')));
+}
+function currentRow(){
+ if(!payload)return null;const rows=chosenRows();
+ return rows.length>1?OverviewPeriods.aggregate(rows,rows.length+' per\u00edodos selecionados'):rows[0]||null;
+}
+function contextFor(row){return {key:row.chave,label:row.rotulo,mode,cutoff:payload.fim,start:payload.inicio,selection:chosenRows()};}
 function renderFactoryCosts(){
  const costs=Array.isArray(payload.custos_fabrica_racao)?payload.custos_fabrica_racao:[],find=code=>costs.find(c=>String(c.planta_codigo)===code);
  const panel=document.createElement('section');panel.className='heat-sector heat-factory';panel.dataset.sector='fabrica_racao';
  const header=document.createElement('header'),title=document.createElement('h3'),note=document.createElement('p');title.textContent='F\u00e1brica de Ra\u00e7\u00e3o Igaratinga';note.textContent='Custo: \u00faltimo m\u00eas dispon\u00edvel \u00b7 Indicadores: per\u00edodo selecionado at\u00e9 D\u22121';header.append(title,note);
  const map=document.createElement('div');map.className='heat-sector-map';const igaratinga=costCard(find('3'),'3','Igaratinga');map.append(igaratinga);
- const selected=payload.periodos.find(p=>p.chave===$('heatPeriod').value);
- if(selected){const context={key:selected.chave,label:selected.rotulo,mode,cutoff:payload.fim,start:payload.inicio};OverviewMixing.mount(map,context);OverviewFactory.mount(map,context);map.append(map.querySelector('.heat-mixing'),map.querySelector('[data-metric=factory_stops]'),map.querySelector('[data-metric=factory_occupation]'),igaratinga);}
- panel.append(header,map);
+ const selected=currentRow();
+ const signature=selected?JSON.stringify([mode,payload.inicio,payload.fim,chosenRows().map(r=>[r.chave,r.periodos_origem?.map(p=>p.chave)])]):null;
+ if(signature&&factoryMemo?.signature===signature){panel.append(header,factoryMemo.map);const oldCost=factoryMemo.map.querySelector('[data-plant="3"]');if(oldCost)oldCost.replaceWith(costCard(find('3'),'3','Igaratinga'));}
+ else if(selected){const context=contextFor(selected);OverviewMixing.mount(map,context);OverviewFactory.mount(map,context);map.append(map.querySelector('.heat-mixing'),map.querySelector('[data-metric=factory_stops]'),map.querySelector('[data-metric=factory_occupation]'),igaratinga);}
+ if(!panel.contains(header)){panel.append(header,map);if(signature)factoryMemo={signature,map};}
  const matrices=$('heatMap').querySelector('[data-sector="matrizes"]');
  if(matrices){matrices.querySelector('header h3').textContent='Matrizes, Incubat\u00f3rio e F\u00e1brica de Ra\u00e7\u00e3o Salom\u00e9';matrices.classList.add('heat-matrices-salome');const salome=costCard(find('5'),'5','Salom\u00e9');salome.classList.add('heat-salome');const matricesMap=matrices.querySelector('.heat-sector-map');const eggs=matricesMap.querySelector('[data-metric=producao_ovos]');if(eggs)matricesMap.prepend(eggs);matricesMap.append(salome);const column=document.createElement('div');column.className='heat-sector-stack heat-sector-stack--matrizes';matrices.replaceWith(column);column.append(matrices,panel);}
  else $('heatMap').append(panel);
 }
-function selectPeriod(){if(!payload)return;const row=payload.periodos.find(p=>p.chave===$('heatPeriod').value);$('heatMap').replaceChildren();if(!row){renderFactoryCosts();return;}$('heatTitle').textContent='Indicadores por setor · '+row.rotulo;$('heatContext').textContent='Dados até D−1 · Custos de ração: último mês fechado disponível · Referência em cada quadro';const available=new Map();for(const period of payload.periodos)for(const sector of sectors(period))if(!available.has(sector.id))available.set(sector.id,sector);for(const sector of sectors(row))available.set(sector.id,sector);for(const original of [...available.values()].sort((a,b)=>['matrizes','producao_frango','pcp_10','pcp_1','pcp_2','pcp_111','logistica'].indexOf(a.id)-['matrizes','producao_frango','pcp_10','pcp_1','pcp_2','pcp_111','logistica'].indexOf(b.id))){let sector=sectors(row).find(s=>s.id===original.id),sourceRow=row;if(original.id!=='logistica'&&(!sector||!sector.indicadores.some(m=>m.valor!=null))){const previous=payload.periodos.filter(p=>p.chave<=row.chave&&sectors(p).some(s=>s.id===original.id&&s.indicadores.some(m=>m.valor!=null))).at(-1);if(previous){sourceRow=previous;sector=sectors(previous).find(s=>s.id===original.id);}else{sector={...original,dias_com_abate:0,lotes:0,indicadores:original.indicadores.map(m=>({...m,valor:null,desvio:null,cor:'sem-dados',situacao:'Sem dados no período'}))};}}const panel=document.createElement('section');panel.className='heat-sector';panel.dataset.sector=sector.id;const header=document.createElement('header');const title=document.createElement('h3');title.textContent=sector.id==='pcp_10'?'PCP — Ave Nova':sector.nome;const subtitle=document.createElement('p');subtitle.textContent=sector.id==='producao_frango'?(sector.lotes||row.lotes||0)+' lotes · Data de abate':(sector.dias_com_abate||0)+' dias com abate · '+(sector.id==='pcp_10'?'Geral · Paradas: média por dia':'Paradas: média por turno');if(sector.id==='matrizes')subtitle.textContent='Todas as empresas · Matrizes e Incubatório';if(sector.id==='logistica')subtitle.textContent=sector.consulta_indisponivel?'Consulta temporariamente indisponível':(sector.pedidos_avaliados||0)+' pedidos avaliáveis · '+(sector.pedidos_pendentes||0)+' pendentes de avaliação';header.append(title,subtitle);if(sourceRow!==row){subtitle.textContent+=' · Último período com dados: '+sourceRow.rotulo;panel.classList.add('heat-previous');}else{subtitle.textContent+=' · '+row.rotulo;} const map=document.createElement('div');map.className='heat-sector-map';for(const metric of orderedMetrics(sector).filter(m=>!(['pcp_1','pcp_2'].includes(sector.id)&&m.id==='velocidade'))){let shown=metric,metricRow=sourceRow;if(sector.id==='matrizes'&&metric.valor==null){const previous=payload.periodos.filter(p=>p.chave<=row.chave&&sectors(p).some(s=>s.id===sector.id&&s.indicadores.some(m=>m.id===metric.id&&m.valor!=null))).at(-1);if(previous){metricRow=previous;shown=sectors(previous).find(s=>s.id===sector.id).indicadores.find(m=>m.id===metric.id);}}const tile=makeTile(shown,metricRow,sector.id);map.append(tile);}panel.append(header,map);$('heatMap').append(panel);}renderFactoryCosts();}
-const returnState=new URLSearchParams(location.search);if(['corrente','dia','semana'].includes(returnState.get('visao'))){mode=returnState.get('visao');if([...$('heatYear').options].some(o=>o.value===returnState.get('ano')))$('heatYear').value=returnState.get('ano');if(Number(returnState.get('mes'))>=1&&Number(returnState.get('mes'))<=12)$('heatMonth').value=returnState.get('mes');$('heatMonthField').hidden=mode==='semana';for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));}let restoredPeriod=false;
+function selectPeriod(){if(!payload)return;const row=currentRow();$('heatMap').replaceChildren();if(!row){renderFactoryCosts();return;}$('heatTitle').textContent='Indicadores por setor · '+row.rotulo;$('heatContext').textContent='Dados até D−1 · Custos de ração: último mês fechado disponível · Referência em cada quadro';const available=new Map();for(const period of payload.periodos)for(const sector of sectors(period))if(!available.has(sector.id))available.set(sector.id,sector);for(const sector of sectors(row))available.set(sector.id,sector);for(const original of [...available.values()].sort((a,b)=>['matrizes','producao_frango','pcp_10','pcp_1','pcp_2','pcp_111','logistica'].indexOf(a.id)-['matrizes','producao_frango','pcp_10','pcp_1','pcp_2','pcp_111','logistica'].indexOf(b.id))){let sector=sectors(row).find(s=>s.id===original.id),sourceRow=row;if(!row.media_periodos&&original.id!=='logistica'&&(!sector||!sector.indicadores.some(m=>m.valor!=null))){const previous=payload.periodos.filter(p=>p.chave<=row.chave&&sectors(p).some(s=>s.id===original.id&&s.indicadores.some(m=>m.valor!=null))).at(-1);if(previous){sourceRow=previous;sector=sectors(previous).find(s=>s.id===original.id);}else{sector={...original,dias_com_abate:0,lotes:0,indicadores:original.indicadores.map(m=>({...m,valor:null,desvio:null,cor:'sem-dados',situacao:'Sem dados no período'}))};}}const panel=document.createElement('section');panel.className='heat-sector';panel.dataset.sector=sector.id;const header=document.createElement('header');const title=document.createElement('h3');title.textContent=sector.id==='pcp_10'?'PCP — Ave Nova':sector.nome;const subtitle=document.createElement('p');subtitle.textContent=sector.id==='producao_frango'?(sector.lotes||row.lotes||0)+' lotes · Data de abate':(sector.dias_com_abate||0)+' dias com abate · '+(sector.id==='pcp_10'?'Geral · Paradas: média por dia':'Paradas: média por turno');if(sector.id==='matrizes')subtitle.textContent='Todas as empresas · Matrizes e Incubatório';if(sector.id==='logistica')subtitle.textContent=sector.consulta_indisponivel?'Consulta temporariamente indisponível':(sector.pedidos_avaliados||0)+' pedidos avaliáveis · '+(sector.pedidos_pendentes||0)+' pendentes de avaliação';header.append(title,subtitle);if(sourceRow!==row){subtitle.textContent+=' · Último período com dados: '+sourceRow.rotulo;panel.classList.add('heat-previous');}else{subtitle.textContent+=' · '+row.rotulo;} const map=document.createElement('div');map.className='heat-sector-map';for(const metric of orderedMetrics(sector).filter(m=>!(['pcp_1','pcp_2'].includes(sector.id)&&m.id==='velocidade'))){let shown=metric,metricRow=sourceRow;if(!row.media_periodos&&sector.id==='matrizes'&&metric.valor==null){const previous=payload.periodos.filter(p=>p.chave<=row.chave&&sectors(p).some(s=>s.id===sector.id&&s.indicadores.some(m=>m.id===metric.id&&m.valor!=null))).at(-1);if(previous){metricRow=previous;shown=sectors(previous).find(s=>s.id===sector.id).indicadores.find(m=>m.id===metric.id);}}const tile=makeTile(shown,metricRow,sector.id);map.append(tile);}panel.append(header,map);$('heatMap').append(panel);}renderFactoryCosts();}
+const returnState=new URLSearchParams(location.search);
+if(['corrente','dia','semana','ano'].includes(returnState.get('visao'))){
+ mode=returnState.get('visao');
+ for(const [id,key]of [['heatYear','ano'],['heatMonth','mes']]){const wanted=new Set((returnState.get(key)||'').split(','));if([...$(id).options].some(o=>wanted.has(o.value)))for(const o of $(id).options)o.selected=wanted.has(o.value);}
+}
+let restoredPeriod=false;
+function modeFields(){
+ $('heatMonthField').hidden=mode==='semana'||mode==='ano';$('heatPeriodField').hidden=mode==='corrente'||mode==='ano';
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+}
+modeFields();
+
 let historyChart=null,historyGeneration=0,historyController=null;const historyCache=new Map();
 const historyDialog=document.createElement('dialog');historyDialog.className='heat-history-dialog';historyDialog.innerHTML='<header><div><h2 id="metricHistoryTitle"></h2><p id="metricHistorySector"></p></div><div><a class="button" id="metricIndicatorLink">Ir para indicador →</a> <button type="button" id="metricHistoryClose">Fechar</button></div></header><div class="heat-chart-body"><p id="metricHistoryStatus" role="status"></p><div id="metricHistoryChart" role="img" aria-label="Histórico do indicador"></div><div id="metricHistoryScroll" class="heat-history-scroll" tabindex="0" role="region" aria-label="Rolar histórico para os lados"><div></div></div><p id="metricHistoryFormula"></p><p id="metricHistoryNote" class="heat-chart-note">Períodos sem base não são substituídos por zero. Passe o mouse nos pontos para consultar os valores.</p></div>';
 document.body.append(historyDialog);$('metricHistoryClose').onclick=()=>historyDialog.close();historyDialog.onclick=e=>{if(e.target===historyDialog)historyDialog.close();};historyDialog.onclose=()=>{historyGeneration++;historyController?.abort();historyChart?.dispose();historyChart=null;};window.addEventListener('resize',()=>historyChart?.resize());
@@ -44,23 +66,23 @@ async function monthlyHistory(year,signal){const cached=historyCache.get(year);i
 function indicatorLink(metric,row,sectorId){
  const start=row.chave.slice(0,10),date=new Date(start+'T12:00:00Z');
  let end=start;
- if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).toISOString().slice(0,10);
+ if(mode==='corrente'||mode==='mes'||mode==='ano')end=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).toISOString().slice(0,10);
  else if(mode==='semana'){date.setUTCDate(date.getUTCDate()+6);end=date.toISOString().slice(0,10);}
- const back=new URLSearchParams({visao:mode,ano:$('heatYear').value,mes:$('heatMonth').value,periodo:$('heatPeriod').value});const q=new URLSearchParams({origem:'visao-geral',retorno:back.toString(),ano:start.slice(0,4),mes:String(Number(start.slice(5,7))),data_inicio:start,data_fim:end});
+ const back=new URLSearchParams({visao:mode,ano:OverviewPeriods.values($('heatYear')).join(','),mes:OverviewPeriods.values($('heatMonth')).join(','),periodo:OverviewPeriods.values($('heatPeriod')).join(',')});const q=new URLSearchParams({origem:'visao-geral',retorno:back.toString(),ano:start.slice(0,4),mes:String(Number(start.slice(5,7))),data_inicio:start,data_fim:end});
  if(sectorId==='producao_frango'){q.set('indicador',metric.id);return 'https://controladoriagranja.github.io/bi-zootecnico/detalhes.html?'+q;}
- if(sectorId==='logistica'&&metric.id==='diarias')return 'https://controladoriagranja.github.io/bi-Logistica/index.html?'+new URLSearchParams({relatorio:'diarias',inicio:payload.inicio&&start<payload.inicio?payload.inicio:start,fim:end>payload.fim?payload.fim:end,periodo:mode==='corrente'?'mes':mode});
- if(sectorId==='logistica'&&metric.id==='ocs_complemento')return 'https://controladoriagranja.github.io/bi-Logistica/index.html?'+new URLSearchParams({relatorio:'frete',inicio:payload.inicio&&start<payload.inicio?payload.inicio:start,fim:end>payload.fim?payload.fim:end,periodo:mode==='corrente'?'mes':mode})+'#frete-complemento';
+ if(sectorId==='logistica'&&metric.id==='diarias')return 'https://controladoriagranja.github.io/bi-Logistica/index.html?'+new URLSearchParams({relatorio:'diarias',inicio:payload.inicio&&start<payload.inicio?payload.inicio:start,fim:end>payload.fim?payload.fim:end,periodo:mode==='corrente'||mode==='ano'?'mes':mode});
+ if(sectorId==='logistica'&&metric.id==='ocs_complemento')return 'https://controladoriagranja.github.io/bi-Logistica/index.html?'+new URLSearchParams({relatorio:'frete',inicio:payload.inicio&&start<payload.inicio?payload.inicio:start,fim:end>payload.fim?payload.fim:end,periodo:mode==='corrente'||mode==='ano'?'mes':mode})+'#frete-complemento';
  if(sectorId==='logistica')return 'https://controladoriagranja.github.io/bi-Logistica/otif.html?'+new URLSearchParams({inicio:start,fim:end>payload.fim?payload.fim:end});
  if(sectorId==='matrizes')return 'https://controladoriagranja.github.io/Bi-Matrizes/'+(metric.id==='producao_ovos'?'producao.html':'incubatorio.html')+'?'+q;
- if(metric.id==='eficiencia'&&['pcp_10','pcp_111'].includes(sectorId)){q.set('relatorio','g5');q.set('unidade',sectorId==='pcp_111'?'111':'10');q.set('indicador','eficiencia');q.set('resumo',mode==='corrente'||mode==='mes'?'mes':'semana');if(payload.fim&&end>payload.fim)q.set('data_fim',payload.fim);return 'https://controladoriagranja.github.io/BI-PCP/index.html?'+q;}
+ if(metric.id==='eficiencia'&&['pcp_10','pcp_111'].includes(sectorId)){q.set('relatorio','g5');q.set('unidade',sectorId==='pcp_111'?'111':'10');q.set('indicador','eficiencia');q.set('resumo',mode==='corrente'||mode==='mes'||mode==='ano'?'mes':'semana');if(payload.fim&&end>payload.fim)q.set('data_fim',payload.fim);return 'https://controladoriagranja.github.io/BI-PCP/index.html?'+q;}
  q.set('relatorio',metric.id==='velocidade'?'g5':'g8');q.set('unidade',sectorId==='pcp_111'?'111':'10');q.set('indicador',metric.id);
  return 'https://controladoriagranja.github.io/BI-PCP/index.html?'+q;
 }
-async function openMetricHistory(metric,row,sectorId){row=payload.periodos.find(p=>p.chave===$('heatPeriod').value)||row;const historyMode=mode==='corrente'?'mes':mode,historyLabel={mes:'mensal',semana:'semanal',dia:'diário'}[historyMode],periodName={mes:'Meses',semana:'Semanas',dia:'Dias'}[historyMode];$('metricHistoryNote').textContent=periodName+' sem base não são substituídos por zero. Arraste a barra abaixo do gráfico para ver os outros períodos. Passe o mouse nos pontos para consultar os valores.';$('metricHistoryChart').setAttribute('aria-label','Histórico '+historyLabel+' do indicador');$('metricIndicatorLink').href=OverviewNavigation.link(indicatorLink(metric,row,sectorId));const id=++historyGeneration;historyController?.abort();historyController=new AbortController();historyChart?.dispose();historyChart=null;$('metricHistoryChart').replaceChildren();$('metricHistoryScroll').hidden=true;$('metricHistoryTitle').textContent=metric.nome+' · Histórico '+historyLabel;$('metricHistorySector').textContent=sectors(row).find(s=>s.id===sectorId)?.nome||sectorId;$('metricHistoryFormula').textContent=(metric.formula||'Mesma fórmula e base do relatório do setor; consolidação do período selecionado na API.')+' '+(metric.id==='diarias'?'Quanto menor, melhor.':metric.id==='ocs_complemento'?'Quanto maior, melhor.':['ca','mortalidade','idade','paradas','condenacao'].includes(metric.id)?'Quanto menor, melhor.':'Quanto maior, melhor.');$('metricHistoryStatus').textContent='Carregando histórico…';if(!historyDialog.open)historyDialog.showModal();try{const anchor=new Date(row.chave+'T12:00:00Z'),first=new Date(anchor);
+async function openMetricHistory(metric,row,sectorId){row=currentRow()||row;const historyMode=mode==='corrente'||mode==='ano'?'mes':mode,historyLabel={mes:'mensal',semana:'semanal',dia:'diário'}[historyMode],periodName={mes:'Meses',semana:'Semanas',dia:'Dias'}[historyMode];$('metricHistoryNote').textContent=periodName+' sem base não são substituídos por zero. Arraste a barra abaixo do gráfico para ver os outros períodos. Passe o mouse nos pontos para consultar os valores.';$('metricHistoryChart').setAttribute('aria-label','Histórico '+historyLabel+' do indicador');$('metricIndicatorLink').href=OverviewNavigation.link(indicatorLink(metric,row,sectorId));const id=++historyGeneration;historyController?.abort();historyController=new AbortController();historyChart?.dispose();historyChart=null;$('metricHistoryChart').replaceChildren();$('metricHistoryScroll').hidden=true;$('metricHistoryTitle').textContent=metric.nome+' · Histórico '+historyLabel;$('metricHistorySector').textContent=sectors(row).find(s=>s.id===sectorId)?.nome||sectorId;$('metricHistoryFormula').textContent=(metric.formula||'Mesma fórmula e base do relatório do setor; consolidação do período selecionado na API.')+' '+(metric.id==='diarias'?'Quanto menor, melhor.':metric.id==='ocs_complemento'?'Quanto maior, melhor.':['ca','mortalidade','idade','paradas','condenacao'].includes(metric.id)?'Quanto menor, melhor.':'Quanto maior, melhor.');$('metricHistoryStatus').textContent='Carregando histórico…';if(!historyDialog.open)historyDialog.showModal();try{const anchorKey=OverviewPeriods.leaves(chosenRows()).map(r=>r.chave).sort().at(-1)||row.chave,anchor=new Date(anchorKey+'T12:00:00Z'),first=new Date(anchor);
 let answers;
 if(historyMode==='mes'){
- anchor.setUTCDate(1);first.setUTCDate(1);first.setUTCMonth(first.getUTCMonth()-11);
- const years=[...new Set([first.getUTCFullYear(),anchor.getUTCFullYear()])].filter(y=>y>=2023);
+ anchor.setUTCDate(1);first.setUTCDate(1);first.setUTCMonth(mode==='ano'?0:first.getUTCMonth()-11);if(mode==='ano'){first.setUTCFullYear(Number(OverviewPeriods.values($('heatYear')).sort()[0]));anchor.setUTCMonth(11);}
+ const years=(mode==='ano'?OverviewPeriods.values($('heatYear')).map(Number):[...new Set([first.getUTCFullYear(),anchor.getUTCFullYear()])]).filter(y=>y>=2023);
  answers=await Promise.all(years.map(year=>monthlyHistory(year,historyController.signal)));
 }else{
  // The dashboard already loaded the API's daily or weekly aggregation.
@@ -111,50 +133,83 @@ function centerLoading(show,id=generation){
  if(show)overlay.hidden=false;
  else loadingFrame=requestAnimationFrame(()=>{if(id===generation)overlay.hidden=true;});
 }
-function applyEfficiency(data,id){
+let sourceAnswers=new Map(),factoryMemo=null;
+function renderProgress(id){
  if(id!==generation)return;
- payload=data;
- const row=payload.periodos.find(p=>p.chave===$('heatPeriod').value);
- for(const sector of row?sectors(row):[]){
-  if(!['pcp_10','pcp_111'].includes(sector.id))continue;
-  const metric=sector.indicadores.find(m=>m.id==='eficiencia');
-  const current=$('heatMap').querySelector('[data-sector="'+sector.id+'"] [data-metric="eficiencia"]');
-  if(metric&&current)current.replaceWith(makeTile(metric,row,sector.id));
+ const combined=OverviewPeriods.merge([...sourceAnswers.values()]);if(!combined)return;
+ payload={...combined,...selectionWindow(),consultas:queryPlan()};
+ const previous=OverviewPeriods.values($('heatPeriod'));
+ const rows=OverviewPeriods.options(payload,mode);
+ if(rows.length){
+  const requested=!restoredPeriod?(returnState.get('periodo')||'').split(','):previous;
+  const kept=rows.filter(r=>requested.includes(r.chave)).map(r=>r.chave);
+  const selected=new Set(mode==='corrente'||mode==='ano'?rows.map(r=>r.chave):kept.length?kept:[rows.at(-1).chave]);
+  $('heatPeriod').replaceChildren(...rows.map(r=>new Option(r.rotulo,r.chave,false,selected.has(r.chave))));
+  restoredPeriod=true;
  }
+ $('heatUpdated').textContent=dateText(payload.atualizado_em);modeFields();
+ $('heatContent').hidden=!payload.periodos.length&&!payload.custos_fabrica_racao?.length;
+ if(!$('heatContent').hidden){selectPeriod();centerLoading(false,id);}
+}
+function selectionWindow(){
+ const cutoff=referenceDay.toISOString().slice(0,10),scopes=queryPlan();
+ const ranges=scopes.map(scope=>{
+  const yearly=scope.mapa_calor==='mes'||scope.mapa_calor==='semana',year=Number(scope.ano),month=yearly?1:Number(scope.mes);
+  const inicio=scope.ano+'-'+String(month).padStart(2,'0')+'-01',last=yearly?scope.ano+'-12-31':new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+  return {inicio,fim:last<cutoff?last:cutoff};
+ });
+ return {inicio:ranges.map(r=>r.inicio).sort()[0],fim:ranges.map(r=>r.fim).sort().at(-1)};
+}
+function queryPlan(){
+ const years=OverviewPeriods.values($('heatYear')),months=OverviewPeriods.values($('heatMonth')),plan=[];
+ for(const year of years){
+  if(mode==='ano'||mode==='semana')plan.push({mapa_calor:mode==='ano'?'mes':'semana',ano:year,mes:'1'});
+  else for(const month of months)plan.push({mapa_calor:mode,ano:year,mes:month});
+ }
+ return plan;
 }
 async function load(){
  if(window.PortalFilterUI?.defer(()=>load(),2))return;
  OverviewMixing.cancel();const id=++generation;controller?.abort();controller=new AbortController();
- const signal=controller.signal,view=mode;
+ const signal=controller.signal,view=mode,plan=queryPlan(),finish=ApiActivity.begin();
+ sourceAnswers=new Map();factoryMemo=null;
  centerLoading(true,id);$('heatStatus').textContent='';$('heatStatus').classList.remove('heat-error','heat-failure');
- try{
-  const base=await apiGet(APP_CONFIG.endpoints.desempenho,{mapa_calor:view,ano:$('heatYear').value,mes:$('heatMonth').value},{signal});
-  if(id!==generation)return;
-  // Render the first confirmed response now; complementary indicators load independently.
-  const data=OverviewEfficiency.combine(base,null,view,'Carregando\u2026');
-  data.eficiencia_erro=null;
-  for(const period of data.periodos)for(const sector of period.setores||[])for(const metric of sector.indicadores||[]){
-   if(['pcp_10','pcp_111'].includes(sector.id)&&metric.id==='eficiencia')metric.situacao='Carregando\u2026';
-  }
-  payload=data;$('heatContent').hidden=!data.periodos.length&&!data.custos_fabrica_racao?.length;
-  $('heatUpdated').textContent=dateText(data.atualizado_em);
-  $('heatPeriod').replaceChildren(...data.periodos.map(p=>new Option(p.rotulo,p.chave)));
-  if(data.periodos.length)$('heatPeriod').value=!restoredPeriod&&data.periodos.some(p=>p.chave===returnState.get('periodo'))?returnState.get('periodo'):data.periodos.at(-1).chave;
-  restoredPeriod=true;$('heatPeriodField').hidden=view==='corrente';selectPeriod();centerLoading(false,id);
-  if(!data.periodos.length&&!data.custos_fabrica_racao?.length){$('heatStatus').classList.add('heat-failure');$('heatStatus').textContent='Sem dados no per\u00edodo selecionado.';}
-  void OverviewEfficiency.enrich(base,view,signal).then(answer=>applyEfficiency(answer,id)).catch(error=>{
-   if(id!==generation||error.name==='AbortError')return;
-   if([401,403].includes(error.status)||error.code==='SESSION_CHANGED'){
-    payload=null;$('heatContent').hidden=true;$('heatStatus').classList.add('heat-error','heat-failure');$('heatStatus').textContent=error.message;
+ if(!plan.length){finish();payload=null;$('heatContent').hidden=true;centerLoading(false,id);$('heatStatus').classList.add('heat-failure');$('heatStatus').textContent='Selecione ao menos um ano e um per\u00edodo.';return;}
+ const stages=['producao_frango','matrizes','fabrica','pcp','logistica'],jobs=stages.flatMap(etapa=>(etapa==='fabrica'?plan.slice(0,1):plan).map(params=>({...params,etapa}))),errors=[];
+ let next=0,fatal=false;
+ async function worker(){
+  while(next<jobs.length&&!signal.aborted&&!fatal){
+   const params=jobs[next++],key=JSON.stringify(params);
+   try{
+    const base=await apiGet(APP_CONFIG.endpoints.desempenho,params,{signal});if(id!==generation||fatal||signal.aborted)return;
+    const data=params.etapa==='pcp'?OverviewEfficiency.combine(base,null,params.mapa_calor,'Carregando\u2026'):base;
+    if(params.etapa==='pcp')for(const p of data.periodos)for(const s of p.setores||[])for(const m of s.indicadores||[])if(m.id==='eficiencia')m.situacao='Carregando\u2026';
+    sourceAnswers.set(key,data);renderProgress(id);
+    if(params.etapa==='pcp'){
+     const enriched=await OverviewEfficiency.enrich(base,params.mapa_calor,signal);if(id!==generation||fatal||signal.aborted)return;
+     sourceAnswers.set(key,enriched);renderProgress(id);
+    }
+   }catch(error){
+    if(id!==generation||signal.aborted)return;
+    errors.push(error);
+    if([401,403].includes(error.status)||error.code==='SESSION_CHANGED'){fatal=true;controller.abort();payload=null;$('heatContent').hidden=true;}
    }
-  });
- }catch(e){
-  if(id!==generation)return;
-  centerLoading(false,id);
-  if(e.name==='AbortError')return;
-  const keep=payload&&![401,403].includes(e.status)&&e.code!=='SESSION_CHANGED';if(!keep)payload=null;
-  $('heatContent').hidden=!keep;$('heatStatus').classList.add('heat-error','heat-failure');
-  $('heatStatus').textContent=(keep?'Mantida a \u00faltima consulta confirmada; os novos filtros ainda n\u00e3o foram aplicados. ':'')+(e.status===403?'Acesso restrito aos usu\u00e1rios autorizados durante o desenvolvimento.':e.message);
+  }
  }
+ try{
+  await Promise.all(Array.from({length:Math.min(4,jobs.length)},worker));
+  if(id!==generation)return;
+  if(fatal||!sourceAnswers.size){
+   $('heatStatus').classList.add('heat-error','heat-failure');$('heatStatus').textContent=errors[0]?.message||'N\u00e3o foi poss\u00edvel consultar os dados.';
+  }else if($('heatContent').hidden){$('heatStatus').classList.add('heat-failure');$('heatStatus').textContent='Sem dados no per\u00edodo selecionado.';}
+ }finally{finish();if(id===generation)centerLoading(false,id);}
 }
-window.PortalFilterUI?.setApplyTask(()=>load());for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;if(mode==='corrente'){$('heatYear').value=nowYear;$('heatMonth').value=nowMonth;$('heatPeriodField').hidden=true;}$('heatMonthField').hidden=mode==='semana'||mode==='mes';for(const btn of document.querySelectorAll('[data-mode]'))btn.setAttribute('aria-pressed',String(btn===b));load();};$('heatPeriod').onchange=()=>{if(!window.PortalFilterUI?.defer(()=>selectPeriod(),1))selectPeriod();};$('heatYear').onchange=load;$('heatMonth').onchange=load;$('heatRefresh').onclick=()=>{OverviewMixing.invalidate();OverviewFactory.invalidate();load();};load();})();
+window.PortalFilterUI?.setApplyTask(()=>load());
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+ mode=b.dataset.mode;
+ if(mode==='corrente'){$('heatYear').value=nowYear;$('heatMonth').value=nowMonth;}
+ $('heatPeriod').replaceChildren();restoredPeriod=true;modeFields();load();
+};
+$('heatPeriod').onchange=()=>{if(!window.PortalFilterUI?.defer(()=>selectPeriod(),1))selectPeriod();};
+$('heatYear').onchange=load;$('heatMonth').onchange=load;
+$('heatRefresh').onclick=()=>{OverviewMixing.invalidate();OverviewFactory.invalidate();load();};load();})();
