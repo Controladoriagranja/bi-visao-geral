@@ -8,7 +8,7 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
  try{
   const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install({time:new Date('2026-12-22T12:00:00-03:00')});await page.addInitScript(()=>sessionStorage.setItem('granjabi_auth_token','synthetic-only'));
-  let hold=true,release;const gate=new Promise(resolve=>release=()=>{hold=false;resolve();});
+  let hold=true,release,mixActive=0,maxMixActive=0;const gate=new Promise(resolve=>release=()=>{hold=false;resolve();});
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.hostname==='localhost'){
@@ -23,13 +23,14 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
     const dates=view==='mes'?[year+'-01-01',year+'-03-01']:view==='semana'?[year+'-11-30',year+'-12-07']:view==='dia'?[year+'-'+String(month).padStart(2,'0')+'-01',year+'-'+String(month).padStart(2,'0')+'-02']:[year+'-'+String(month).padStart(2,'0')+'-01'];
     data={ok:true,admin:true,inicio:dates[0],fim:year==='2026'?'2026-12-21':year+'-12-31',atualizado_em:'2026-12-22T05:00:00-03:00',etapa:stage,custos_fabrica_racao:stage==='fabrica'?[{planta_codigo:'3',ano:2026,mes:10,custo_total_kg:1.75},{planta_codigo:'5',ano:2026,mes:10,custo_total_kg:1.54}]:[],periodos:stage==='fabrica'?[]:dates.map((chave,i)=>{
      const value=(view==='dia'?(i+1)*10:view==='semana'?(i+1)*20:Number(chave.slice(5,7)))+(year==='2025'?3:0);
-     const sectors=[{id:'producao_frango',nome:'Produção de Frango',indicadores:[metric('ca',value,2,'',3)]},{id:'pcp_10',nome:'PCP — Ave Nova',indicadores:[metric('aves_media',100000+value*1000,110000+value*1000,'aves/dia',0)]},{id:'pcp_111',nome:'PCP — Real Alimentos',indicadores:[metric('aves_media',70000+value*1000,80000+value*1000,'aves/dia',0)]},{id:'matrizes',nome:'Matrizes e Incubatório',indicadores:[metric('eclosao',80,85),metric('producao_ovos',60,65)]},{id:'logistica',nome:'Logística',indicadores:[metric('otif',95,95)]}];
+     const sectors=[{id:'producao_frango',nome:'Produção de Frango',indicadores:[metric('ca',value,2,'',3)]},{id:'pcp_10',nome:'PCP — Ave Nova',indicadores:[metric('aves_media',100000+value*1000,110000+value*1000,'aves/dia',0)]},{id:'pcp_111',nome:'PCP — Real Alimentos',indicadores:[metric('aves_media',70000+value*1000,80000+value*1000,'aves/dia',0)]},{id:'matrizes',nome:'Matrizes e Incubatório',indicadores:[metric('eclosao',80,85),metric('producao_ovos',60,65)]},{id:'logistica',nome:'Logística',indicadores:[metric('otif',95,95),metric('diarias',10000+Number(chave.slice(5,7))*1000,null,'R$',2)]}];
      return {chave,rotulo:chave,setores:sectors.filter(s=>stage==='completa'||stage==='pcp'?stage==='completa'||s.id.startsWith('pcp_'):s.id===stage)};
     })};
    }else if(url.pathname.includes('eficiencia-abate')){
     const start=get('inicio'),year=start.slice(0,4),dates=start.slice(5,7)==='01'?[year+'-01-01',year+'-03-01']:[start];data={ok:true,contrato:'eficiencia-abate-v1',revisao_formulas:'eficiencia-capacidade-v3',dias:dates.flatMap(data=>['10','111'].map(unidade=>({unidade,data,capacidade_nominal_aves:100,aves_abatidas_liquidas:90})))};
    }else if(route.request().method()==='POST'){
-    const body=route.request().postDataJSON(),approved=Number(body.inicio.slice(5,7));data={contract:'eficiencia-mistura-resumo-v1',empresa_codigo:'1',unidade_codigo:'53',meta:100,context:{relatorio_inicio:body.inicio,relatorio_fim:body.fim,importado_em:null},summary:{eficiencia_mistura:{value:approved,totalOrders:100,approvedOrders:approved,rejectedOrders:100-approved,unavailableOrders:0}},agrupamento:null,periodos:[]};
+    mixActive++;maxMixActive=Math.max(maxMixActive,mixActive);await new Promise(resolve=>setTimeout(resolve,5));
+    const body=route.request().postDataJSON(),approved=Number(body.inicio.slice(5,7));data={contract:'eficiencia-mistura-resumo-v1',empresa_codigo:'1',unidade_codigo:'53',meta:100,context:{relatorio_inicio:body.inicio,relatorio_fim:body.fim,importado_em:null},summary:{eficiencia_mistura:{value:approved,totalOrders:100,approvedOrders:approved,rejectedOrders:100-approved,unavailableOrders:0}},agrupamento:null,periodos:[]};mixActive--;
    }else if(url.pathname.endsWith('/diario')){
     const date=get('ano')+'-'+String(get('mes')).padStart(2,'0')+'-01';data={contrato:get('linhas')?'diario-fabrica-series-v1':'diario-fabrica-v1',periodos:[date],linhas:[{id:'indicador:transporte:ocupacao_carga',valores:{[date]:80+Number(get('mes'))}}]};
    }else if(url.pathname.endsWith('/paradas_producao_dias_atuais')){
@@ -47,7 +48,7 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
   assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'2,000');
   assert.equal(await page.locator('[data-sector=pcp_10] [data-metric=aves_media] .heat-target').textContent(),'Meta 112.000 aves/dia');
   await page.waitForFunction(()=>document.querySelector('.heat-mixing .heat-value')?.textContent==='2,00%');assert.equal(await page.locator('[data-metric=factory_stops] .heat-value').textContent(),'20,0min/dia');
-  await page.locator('[data-mode=ano]').click();await settled();assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'2,000');await page.waitForFunction(()=>document.querySelector('.heat-mixing .heat-value')?.textContent==='6,50%');assert.equal(await page.locator('[data-metric=factory_stops] .heat-value').textContent(),'65,0min/dia');
+  maxMixActive=0;await page.locator('[data-mode=ano]').click();await settled();assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'2,000');await page.waitForFunction(()=>document.querySelector('.heat-mixing .heat-value')?.textContent==='6,50%');assert.equal(await page.locator('[data-metric=factory_stops] .heat-value').textContent(),'65,0min/dia');assert.ok(maxMixActive<=2);assert.match(await page.locator('[data-metric=diarias] .heat-value').textContent(),/12\.000,00/);
   await page.locator('#heatYear').selectOption(['2025','2026'],{force:true});await settled();assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'3,500');
   await page.locator('#heatYear').selectOption(['2026'],{force:true});await page.locator('[data-mode=semana]').click();await settled();await page.locator('#heatPeriod').selectOption(['2026-11-30','2026-12-07'],{force:true});await settled();assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'30,000');
   await page.locator('#heatMonth').selectOption(['12'],{force:true});await page.locator('[data-mode=dia]').click();await settled();await page.locator('#heatPeriod').selectOption(['2026-12-01','2026-12-02'],{force:true});await settled();assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'15,000');

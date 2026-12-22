@@ -43,3 +43,9 @@ Dados de teste são simulados, sem representar resultados reais.
 - `python tests/meta-aves-calendario.py`: regra da meta de aves/dia preservada.
 
 Para validar na operação, selecionar dois meses com valores conhecidos e conferir `(valor do mês 1 + valor do mês 2) / 2`, sem arredondamento intermediário. Repetir com duas semanas, dois dias e dois anos. No modo Ano, conferir a média dos meses com dados e o limite D−1.
+
+## Correção dos cards indisponíveis (22/12/2026)
+
+Diárias: a média preserva valores reais cuja meta é nula na API. A meta local de R$ 5.000 continua aplicada pelo apresentador do card; o valor não é mais apagado durante a consolidação anual. Teste de regressão com valores mensais e meta nula incluído.
+
+Dosagem: o erro real informado foi o limite local de 15 segundos. Esse limite e o de 20 segundos dos indicadores do Diário foram removidos. O cancelamento por troca de filtros/sessão foi preservado. As consultas mensais da Dosagem executam no máximo duas simultaneamente, com o aviso superior ativo até terminarem. Erros de rede/API continuam sendo informados; não são convertidos em zero ou ignorados para apresentar uma média parcial. Não houve alteração adicional de backend nesta correção.

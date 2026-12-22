@@ -45,7 +45,7 @@ window.OverviewMixing=(()=>{
  }
  function cancel(){mountId++;cardRequest?.abort();cardRequest=null;for(const job of pending.values())job.controller.abort();pending.clear();}
  function invalidate(){cancel();cache.clear();}
- async function query(period,{group=null,signal,force=false,get=requestApi,token=getPortalToken,timeoutMs=15000,filters={}}={}){
+ async function query(period,{group=null,signal,force=false,get=requestApi,token=getPortalToken,filters={}}={}){
   const current=token();if(!current)throw Error('Abra o relatório pela Central.');
   if(current!==scope){cache.clear();for(const job of pending.values())job.controller.abort();pending.clear();scope=current;}
   if(!validDay(period.inicio)||!validDay(period.fim)||period.inicio>period.fim)throw Error('Período inválido para a eficiência.');
@@ -60,9 +60,9 @@ window.OverviewMixing=(()=>{
   const hit=cache.get(key);if(hit&&Date.now()-hit.at<15000){assertSession();return hit.data;}
   if(pending.get(key)?.controller.signal.aborted)pending.delete(key);
   if(pending.has(key))return pending.get(key).promise;
-  const controller=new AbortController(),job={controller,promise:null};let timedOut=false;
+  const finish=typeof ApiActivity==='undefined'?()=>{}:ApiActivity.begin();
+  const controller=new AbortController(),job={controller,promise:null};
   const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
-  const timer=setTimeout(()=>{timedOut=true;abort();},timeoutMs);
   job.promise=(async()=>{
    let stop;
    try{
@@ -72,9 +72,8 @@ window.OverviewMixing=(()=>{
     latestTiming={apiMs:Math.round(performance.now()-started),bytes:new TextEncoder().encode(JSON.stringify(p)).length,period:{...period},group};
     const data={...p,assertSession,timings:latestTiming};cache.set(key,{at:Date.now(),data});while(cache.size>24)cache.delete(cache.keys().next().value);return data;
    }catch(error){
-    if(timedOut)throw Error('A eficiência demorou mais de 15 segundos. Tente atualizar novamente.');
-    if([404,405,503].includes(error.status))throw Error('A API precisa receber a atualização do resumo leve de Eficiência de Dosagem.');throw error;
-   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',stop);if(pending.get(key)===job)pending.delete(key);}
+    if([404,405].includes(error.status))throw Error('A API precisa receber a atualização do resumo leve de Eficiência de Dosagem.');throw error;
+   }finally{finish();signal?.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',stop);if(pending.get(key)===job)pending.delete(key);}
   })();pending.set(key,job);return job.promise;
  }
  function historyRange(key,mode,cutoff){
@@ -119,7 +118,16 @@ window.OverviewMixing=(()=>{
   return {inicio:intervals.map(r=>r.inicio).sort()[0],fim:intervals.map(r=>r.fim).sort().at(-1)};
  }
  async function selectedQuery(context,signal){
-  const rows=OverviewPeriods.leaves(context.selection).filter(row=>{const p=OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0];return p.inicio<=p.fim;}),answers=await Promise.all(rows.map(async row=>({row,data:await query(OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0],{signal})})));
+  const rows=OverviewPeriods.leaves(context.selection).filter(row=>{const p=OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0];return p.inicio<=p.fim;}),answers=[];
+  let next=0;
+  async function worker(){
+   while(next<rows.length){
+    if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+    const row=rows[next++],period=OverviewPeriods.bounds(row,context.mode,context.cutoff,context.start)[0];
+    answers.push({row,data:await query(period,{signal})});
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(2,rows.length)},worker));
   if(!answers.length)return {summary:{eficiencia_mistura:empty()},assertSession(){}};
   const lookup=new Map(answers.map(({row,data})=>[row.chave,data.summary.eficiencia_mistura]));
   const mix={value:OverviewPeriods.averageRows(context.selection,row=>lookup.get(row.chave)?.value),totalOrders:0,approvedOrders:0,rejectedOrders:0,unavailableOrders:0};

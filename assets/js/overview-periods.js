@@ -12,7 +12,8 @@ window.OverviewPeriods=(()=>{
   return [{inicio:start&&start>row.chave?start:row.chave,fim:cutoff&&cutoff<end?cutoff:end}];
  }
  function grade(value,target,metric){
-  if(value==null||!Number.isFinite(target)||target<=0)return {valor:null,desvio:null,cor:'sem-dados',situacao:'Sem dados'};
+  if(value==null)return {valor:null,desvio:null,cor:'sem-dados',situacao:'Sem dados'};
+  if(!Number.isFinite(target)||target<=0)return {valor:value,desvio:null,cor:'sem-dados',situacao:'Meta a definir'};
   const lower=metric.direcao==='menor'||(!metric.direcao&&['ca','mortalidade','idade','paradas','condenacao','diarias'].includes(metric.id));
   const delta=metric.desvio_unidade==='p.p.'?value-target:(value-target)/target*100,adverse=lower?delta:-delta,side=lower?'acima':'abaixo',epsilon=1e-10;
   const [cor,situacao]=adverse<=epsilon?['verde','Meta atingida']:adverse<=1+epsilon?['amarelo','Até 1% '+side]:adverse<3-epsilon?['laranja','De 1% a menos de 3% '+side]:['vermelho','3% ou mais '+side];

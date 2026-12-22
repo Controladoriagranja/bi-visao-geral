@@ -24,8 +24,8 @@ window.OverviewFactory=(()=>{
   const key=JSON.stringify([url,params]),hit=cache.get(key);if(hit&&Date.now()-hit.at<120000)return hit.promise;
   const request=new AbortController(),abort=()=>request.abort(),source=controller.signal;
   source.addEventListener('abort',abort,{once:true});options.signal?.addEventListener('abort',abort,{once:true});
-  const timer=setTimeout(abort,20000),revision=epoch;
-  const promise=(async()=>{try{const data=await apiGet(url,params,{signal:request.signal});check(token);if(request.signal.aborted||revision!==epoch)throw new DOMException('Consulta substituída','AbortError');return data;}catch(error){cache.delete(key);throw error;}finally{clearTimeout(timer);source.removeEventListener('abort',abort);options.signal?.removeEventListener('abort',abort);}})();cache.set(key,{promise,at:Date.now()});while(cache.size>48)cache.delete(cache.keys().next().value);return promise;
+  if(source.aborted||options.signal?.aborted)request.abort();const revision=epoch;
+  const promise=(async()=>{try{const data=await apiGet(url,params,{signal:request.signal});check(token);if(request.signal.aborted||revision!==epoch)throw new DOMException('Consulta substituída','AbortError');return data;}catch(error){cache.delete(key);throw error;}finally{source.removeEventListener('abort',abort);options.signal?.removeEventListener('abort',abort);}})();cache.set(key,{promise,at:Date.now()});while(cache.size>48)cache.delete(cache.keys().next().value);return promise;
  }
  function validate(main,extra){
   if(main?.contrato!=='diario-fabrica-v1'||extra?.contrato!=='diario-fabrica-series-v1'||![main,extra].every(d=>Array.isArray(d.periodos)&&Array.isArray(d.linhas)))throw Error('Resposta incompatível com o Diário da Fábrica.');

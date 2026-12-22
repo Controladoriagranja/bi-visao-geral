@@ -9,3 +9,5 @@ assert.equal(P.averageRows(years,r=>r.setores[0].indicadores[0].valor),70);
 assert.equal(P.bounds(row('2026-12-01',1,1),'ano','2026-12-21')[0].fim,'2026-12-21');
 const partial=P.merge([{inicio:'2026-01-01',fim:'2026-01-31',periodos:[rows[0]],custos_fabrica_racao:[]},{inicio:'2026-01-01',fim:'2026-01-31',periodos:[{...rows[0],setores:[{id:'logistica',indicadores:[]}]}],custos_fabrica_racao:[]}]);assert.equal(partial.periodos[0].setores.length,2);
 console.log('PASS: arithmetic mean of selected values/targets, missing vs zero, per-year then multi-year mean, D-1 and independent sector merging.');
+
+const daily=P.aggregate([{chave:'2026-01-01',setores:[{id:'logistica',indicadores:[{id:'diarias',valor:14100,meta:null}]}]},{chave:'2026-02-01',setores:[{id:'logistica',indicadores:[{id:'diarias',valor:9900,meta:null}]}]}]).setores[0].indicadores[0];assert.equal(daily.valor,12000);assert.equal(daily.meta,null);
