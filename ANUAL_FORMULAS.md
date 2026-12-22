@@ -26,9 +26,9 @@ O carregamento por setor, o SVG, os temas e o cancelamento por filtros/sessão f
 
 API completa baseada na versão 25:
 
-`C:\Users\vchaves\Documents\GitHub\_entregas\visao-geral-anual-formulas-20261222\api_zootecnico25-anual-formulas.zip`
+`C:\Users\vchaves\Documents\GitHub\portal-bi-granjabrasilia\integrations\zootecnico\carga-local\correcao-anual-pcp-20261222\api_zootecnico_corrigida.zip`
 
-Instalar a API atualizada antes de publicar o BI. O ZIP anterior de carregamento por setor não contém as novas agregações anuais. Sete arquivos foram alterados; os outros 373 itens da API foram preservados byte a byte. Não há SQL adicional, credenciais ou permissões novas. Nada foi instalado ou publicado automaticamente.
+Este é o ZIP vigente informado pelo usuário e já inclui a normalização de Decimal para float no adaptador PCP. Ele substitui a entrega anual anterior. Instalar a API atualizada antes de publicar o BI. O ZIP anterior de carregamento por setor não contém as novas agregações anuais. Sete arquivos foram alterados; os outros 373 itens da API foram preservados byte a byte. Não há SQL adicional, credenciais ou permissões novas. Nada foi instalado ou publicado automaticamente.
 
 Backup anterior às alterações:
 

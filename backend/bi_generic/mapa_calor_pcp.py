@@ -17,6 +17,12 @@ def dias_operacionais(period,mode,start,end):
     return [first+timedelta(days=i) for i in range(max(0,(last-first).days+1)) if (first+timedelta(days=i)).weekday()!=6]
 
 
+def _cirurgico_rows(rows, field):
+    """The official calculator uses float accumulators; psycopg numeric is Decimal."""
+    return [{**row, field: float(row[field]) if row.get(field) is not None else None}
+            for row in rows]
+
+
 def pcp_sectors(banco,start,end,mode,grade):
     end=min(end,limite_dados())
     with banco()as c:
@@ -34,6 +40,9 @@ def pcp_sectors(banco,start,end,mode,grade):
         latest=c.execute("SELECT max(importado_em) ultima FROM pcp.diario_industria WHERE data BETWEEN %s AND %s",(start,end)).fetchone()['ultima']
         weighing_latest=c.execute("SELECT max(importado_em) ultima FROM pcp.movimento_geral_pesagem WHERE data_abate BETWEEN %s AND %s",(start,end)).fetchone()['ultima']
         latest=max((v for v in (latest,weighing_latest) if v is not None),default=None)
+    daily = _cirurgico_rows(daily, 'quantidade')
+    shifts = _cirurgico_rows(shifts, 'quantidade')
+    moves = _cirurgico_rows(moves, 'peso_liquido_mov')
     calculated=calcular_cirurgico(daily,shifts,moves,products,agrupar_ano=True)if mode=='ano'else calcular_cirurgico(daily,shifts,moves,products)
     yields={}
     blocks=calculated['anual'if mode=='ano'else'dias'if mode=='dia'else'semanal'if mode=='semana'else'mensal']

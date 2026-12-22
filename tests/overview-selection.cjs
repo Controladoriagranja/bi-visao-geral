@@ -8,7 +8,7 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
  try{
   const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install({time:new Date('2026-12-22T12:00:00-03:00')});await page.addInitScript(()=>sessionStorage.setItem('granjabi_auth_token','synthetic-only'));
-  let hold=true,release,mixActive=0,maxMixActive=0;const gate=new Promise(resolve=>release=()=>{hold=false;resolve();});
+  let hold=true,release,mixActive=0,maxMixActive=0,failPcp=false;const gate=new Promise(resolve=>release=()=>{hold=false;resolve();});
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.hostname==='localhost'){
@@ -20,6 +20,7 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
    if(get('mapa_calor')){
     const stage=get('etapa')||'completa',year=get('ano'),month=Number(get('mes')),view=get('mapa_calor');
     if(hold&&stage!=='producao_frango')await gate;
+    if(failPcp&&stage==='pcp')return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({detail:'Simulated PCP server error'})});
     const dates=view==='ano'?[year+'-01-01']:view==='mes'?[year+'-01-01',year+'-03-01']:view==='semana'?[year+'-11-30',year+'-12-07']:view==='dia'?[year+'-'+String(month).padStart(2,'0')+'-01',year+'-'+String(month).padStart(2,'0')+'-02']:[year+'-'+String(month).padStart(2,'0')+'-01'];
     data={ok:true,admin:true,visao:view,inicio:dates[0],fim:year==='2026'?'2026-12-21':year+'-12-31',atualizado_em:'2026-12-22T05:00:00-03:00',etapa:stage,custos_fabrica_racao:stage==='fabrica'?[{planta_codigo:'3',ano:2026,mes:10,custo_total_kg:1.75},{planta_codigo:'5',ano:2026,mes:10,custo_total_kg:1.54}]:[],periodos:stage==='fabrica'?[]:dates.map((chave,i)=>{
      const value=(view==='ano'?2.5:view==='dia'?(i+1)*10:view==='semana'?(i+1)*20:Number(chave.slice(5,7)))+(year==='2025'?3:0);
@@ -40,7 +41,7 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
   });
   const settled=()=>page.waitForFunction(()=>document.getElementById('apiFilterProgress')?.classList.contains('hidden'));
   await page.goto('http://localhost/index.html');try{await page.locator('[data-sector=producao_frango]').waitFor({timeout:3000});}catch(e){console.error('DEBUG',errors,await page.locator('#heatStatus').textContent(),await page.locator('#heatMap').textContent());throw e;}await page.locator('#heatLoading[hidden]').waitFor({state:'attached'});
-  assert.equal(await page.locator('[data-sector=pcp_10]').count(),0);assert.equal(await page.locator('#apiFilterProgress').isVisible(),true);release();await settled();
+  assert.equal(await page.locator('[data-sector=pcp_10]').count(),1);assert.match(await page.locator('[data-sector=pcp_10] .heat-situation').first().textContent(),/Carregando/);assert.equal(await page.locator('#apiFilterProgress').isVisible(),true);release();await settled();
   assert.deepEqual(await page.locator('[data-mode]').evaluateAll(nodes=>nodes.map(n=>n.dataset.mode)),['dia','semana','corrente','ano']);assert.equal(await page.locator('[data-mode=corrente]').getAttribute('aria-pressed'),'true');
   for(const id of ['heatYear','heatMonth','heatPeriod'])assert.equal(await page.locator('#'+id).evaluate(el=>el.multiple),false);
   await page.locator('#heatMonth').selectOption('1',{force:true});await settled();
@@ -52,6 +53,10 @@ const metric=(id,value,target,unit='%',dec=2)=>({id,nome:id,valor:value,meta:tar
   await page.locator('[data-sector=logistica] [data-metric=diarias]').click();await page.waitForFunction(()=>echarts.getInstanceByDom(document.getElementById('metricHistoryChart'))?.getOption().xAxis[0].data.length===4);assert.deepEqual(await page.locator('#metricHistoryChart').evaluate(el=>echarts.getInstanceByDom(el).getOption().xAxis[0].data),['2023','2024','2025','2026']);await page.locator('#metricHistoryClose').click();
   await page.locator('[data-metric=eficiencia_mistura]').click();await page.locator('.mix-history-chart canvas').waitFor();assert.deepEqual(await page.locator('.mix-history-chart').evaluate(el=>echarts.getInstanceByDom(el).getOption().xAxis[0].data),['2023','2024','2025','2026']);assert.deepEqual(await page.locator('.mix-history-chart').evaluate(el=>echarts.getInstanceByDom(el).getOption().series[0].data.map(p=>p.value)),[null,5,8,9.1]);await page.locator('.heat-history-dialog[open] header button').click();
   await page.locator('[data-metric=factory_occupation]').click();await page.locator('.factory-history-chart canvas').waitFor();assert.deepEqual(await page.locator('.factory-history-chart').evaluate(el=>echarts.getInstanceByDom(el).getOption().xAxis[0].data),['2023','2024','2025','2026']);await page.locator('.factory-history-actions button:not(.if-button)').click();
+  failPcp=true;await page.locator('#heatRefresh').click();await settled();
+  for(const id of ['pcp_10','pcp_111']){assert.equal(await page.locator('[data-sector='+id+']').count(),1);assert.match(await page.locator('[data-sector='+id+'] .heat-situation').first().textContent(),/indispon/);assert.equal(await page.locator('[data-sector='+id+'] .heat-tile.sem-dados').count(),6);assert.match(await page.locator('[data-sector='+id+'] .heat-tile').first().getAttribute('title'),/500/);}
+  assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'2,500');
+  failPcp=false;await page.locator('#heatRefresh').click();await settled();assert.equal(await page.locator('[data-sector=pcp_10] [data-metric=aves_media] .heat-value').textContent(),'102.500aves/dia');
   await page.locator('#heatYear').selectOption('2025',{force:true});await settled();assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'5,500');
   await page.locator('#heatYear').selectOption('2026',{force:true});await page.locator('[data-mode=semana]').click();await settled();await page.locator('#heatPeriod').selectOption('2026-12-07',{force:true});assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'40,000');
   await page.locator('#heatMonth').selectOption('12',{force:true});await page.locator('[data-mode=dia]').click();await settled();await page.locator('#heatPeriod').selectOption('2026-12-02',{force:true});assert.equal(await page.locator('[data-sector=producao_frango] .heat-value').textContent(),'20,000');
