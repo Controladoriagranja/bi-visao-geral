@@ -5,11 +5,12 @@ from .mapa_calor_meta_aves import meta_media_calendario
 from pcp_comparativo import calcular_cirurgico,calcular_eficiencia,MOVIMENTOS_DISTINTOS,limite_dados
 
 def period_key(d,mode):
-    return d if mode=='dia'else d-timedelta(days=d.weekday())if mode=='semana'else d.replace(day=1)
+    return d.replace(month=1,day=1)if mode=='ano'else d if mode=='dia'else d-timedelta(days=d.weekday())if mode=='semana'else d.replace(day=1)
 
 def dias_operacionais(period,mode,start,end):
     first=max(period,start)
-    if mode=='dia':last=period
+    if mode=='ano':last=period.replace(month=12,day=31)
+    elif mode=='dia':last=period
     elif mode=='semana':last=period+timedelta(days=6)
     else:last=(period.replace(day=28)+timedelta(days=4)).replace(day=1)-timedelta(days=1)
     last=min(last,end)
@@ -33,11 +34,11 @@ def pcp_sectors(banco,start,end,mode,grade):
         latest=c.execute("SELECT max(importado_em) ultima FROM pcp.diario_industria WHERE data BETWEEN %s AND %s",(start,end)).fetchone()['ultima']
         weighing_latest=c.execute("SELECT max(importado_em) ultima FROM pcp.movimento_geral_pesagem WHERE data_abate BETWEEN %s AND %s",(start,end)).fetchone()['ultima']
         latest=max((v for v in (latest,weighing_latest) if v is not None),default=None)
-    calculated=calcular_cirurgico(daily,shifts,moves,products)
+    calculated=calcular_cirurgico(daily,shifts,moves,products,agrupar_ano=True)if mode=='ano'else calcular_cirurgico(daily,shifts,moves,products)
     yields={}
-    blocks=calculated['dias'if mode=='dia'else'semanal'if mode=='semana'else'mensal']
+    blocks=calculated['anual'if mode=='ano'else'dias'if mode=='dia'else'semanal'if mode=='semana'else'mensal']
     for block in blocks:
-        d=block['data']if mode=='dia'else block['inicio']if mode=='semana'else date.fromisoformat(block['mes']+'-01')
+        d=date(int(block['ano']),1,1)if mode=='ano'else block['data']if mode=='dia'else block['inicio']if mode=='semana'else date.fromisoformat(block['mes']+'-01')
         yields[period_key(d,mode)]=block['valores']
     efficiency=calcular_eficiencia(heads,weighings,start,end)['dias']if start<=end else []
     grouped=defaultdict(list)

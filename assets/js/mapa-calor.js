@@ -63,10 +63,18 @@ let historyChart=null,historyGeneration=0,historyController=null;const historyCa
 const historyDialog=document.createElement('dialog');historyDialog.className='heat-history-dialog';historyDialog.innerHTML='<header><div><h2 id="metricHistoryTitle"></h2><p id="metricHistorySector"></p></div><div><a class="button" id="metricIndicatorLink">Ir para indicador →</a> <button type="button" id="metricHistoryClose">Fechar</button></div></header><div class="heat-chart-body"><p id="metricHistoryStatus" role="status"></p><div id="metricHistoryChart" role="img" aria-label="Histórico do indicador"></div><div id="metricHistoryScroll" class="heat-history-scroll" tabindex="0" role="region" aria-label="Rolar histórico para os lados"><div></div></div><p id="metricHistoryFormula"></p><p id="metricHistoryNote" class="heat-chart-note">Períodos sem base não são substituídos por zero. Passe o mouse nos pontos para consultar os valores.</p></div>';
 document.body.append(historyDialog);$('metricHistoryClose').onclick=()=>historyDialog.close();historyDialog.onclick=e=>{if(e.target===historyDialog)historyDialog.close();};historyDialog.onclose=()=>{historyGeneration++;historyController?.abort();historyChart?.dispose();historyChart=null;};window.addEventListener('resize',()=>historyChart?.resize());
 async function monthlyHistory(year,signal){const cached=historyCache.get(year);if(cached&&Date.now()-cached.at<300000)return cached.data;const base=await apiGet(APP_CONFIG.endpoints.desempenho,{mapa_calor:'mes',ano:year,mes:1},{signal});const data=await OverviewEfficiency.enrich(base,'mes',signal);historyCache.set(year,{at:Date.now(),data});return data;}
+async function annualHistory(year,sectorId,signal){
+ const stage=sectorId.startsWith('pcp_')?'pcp':sectorId==='matrizes'?'matrizes':sectorId==='logistica'?'logistica':'producao_frango',key='ano|'+stage+'|'+year;
+ const cached=historyCache.get(key);if(cached&&Date.now()-cached.at<300000)return cached.data;
+ const base=await apiGet(APP_CONFIG.endpoints.desempenho,{mapa_calor:'ano',ano:year,mes:1,etapa:stage},{signal});
+ const data=stage==='pcp'?await OverviewEfficiency.enrich(base,'ano',signal):base;
+ historyCache.set(key,{at:Date.now(),data});return data;
+}
 function indicatorLink(metric,row,sectorId){
  const start=row.chave.slice(0,10),date=new Date(start+'T12:00:00Z');
  let end=start;
- if(mode==='corrente'||mode==='mes'||mode==='ano')end=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).toISOString().slice(0,10);
+ if(mode==='ano')end=date.getUTCFullYear()+'-12-31';
+ else if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).toISOString().slice(0,10);
  else if(mode==='semana'){date.setUTCDate(date.getUTCDate()+6);end=date.toISOString().slice(0,10);}
  const back=new URLSearchParams({visao:mode,ano:OverviewPeriods.values($('heatYear')).join(','),mes:OverviewPeriods.values($('heatMonth')).join(','),periodo:OverviewPeriods.values($('heatPeriod')).join(',')});const q=new URLSearchParams({origem:'visao-geral',retorno:back.toString(),ano:start.slice(0,4),mes:String(Number(start.slice(5,7))),data_inicio:start,data_fim:end});
  if(sectorId==='producao_frango'){q.set('indicador',metric.id);return 'https://controladoriagranja.github.io/bi-zootecnico/detalhes.html?'+q;}
@@ -78,9 +86,13 @@ function indicatorLink(metric,row,sectorId){
  q.set('relatorio',metric.id==='velocidade'?'g5':'g8');q.set('unidade',sectorId==='pcp_111'?'111':'10');q.set('indicador',metric.id);
  return 'https://controladoriagranja.github.io/BI-PCP/index.html?'+q;
 }
-async function openMetricHistory(metric,row,sectorId){row=currentRow()||row;const historyMode=mode==='corrente'||mode==='ano'?'mes':mode,historyLabel={mes:'mensal',semana:'semanal',dia:'diário'}[historyMode],periodName={mes:'Meses',semana:'Semanas',dia:'Dias'}[historyMode];$('metricHistoryNote').textContent=periodName+' sem base não são substituídos por zero. Arraste a barra abaixo do gráfico para ver os outros períodos. Passe o mouse nos pontos para consultar os valores.';$('metricHistoryChart').setAttribute('aria-label','Histórico '+historyLabel+' do indicador');$('metricIndicatorLink').href=OverviewNavigation.link(indicatorLink(metric,row,sectorId));const id=++historyGeneration;historyController?.abort();historyController=new AbortController();historyChart?.dispose();historyChart=null;$('metricHistoryChart').replaceChildren();$('metricHistoryScroll').hidden=true;$('metricHistoryTitle').textContent=metric.nome+' · Histórico '+historyLabel;$('metricHistorySector').textContent=sectors(row).find(s=>s.id===sectorId)?.nome||sectorId;$('metricHistoryFormula').textContent=(metric.formula||'Mesma fórmula e base do relatório do setor; consolidação do período selecionado na API.')+' '+(metric.id==='diarias'?'Quanto menor, melhor.':metric.id==='ocs_complemento'?'Quanto maior, melhor.':['ca','mortalidade','idade','paradas','condenacao'].includes(metric.id)?'Quanto menor, melhor.':'Quanto maior, melhor.');$('metricHistoryStatus').textContent='Carregando histórico…';if(!historyDialog.open)historyDialog.showModal();try{const anchorKey=OverviewPeriods.leaves(chosenRows()).map(r=>r.chave).sort().at(-1)||row.chave,anchor=new Date(anchorKey+'T12:00:00Z'),first=new Date(anchor);
+async function openMetricHistory(metric,row,sectorId){row=currentRow()||row;const historyMode=mode==='corrente'?'mes':mode,historyLabel={ano:'anual',mes:'mensal',semana:'semanal',dia:'diário'}[historyMode],periodName={ano:'Anos',mes:'Meses',semana:'Semanas',dia:'Dias'}[historyMode];$('metricHistoryNote').textContent=periodName+' sem base não são substituídos por zero. Arraste a barra abaixo do gráfico para ver os outros períodos. Passe o mouse nos pontos para consultar os valores.';$('metricHistoryChart').setAttribute('aria-label','Histórico '+historyLabel+' do indicador');$('metricIndicatorLink').href=OverviewNavigation.link(indicatorLink(metric,row,sectorId));const id=++historyGeneration;historyController?.abort();historyController=new AbortController();historyChart?.dispose();historyChart=null;$('metricHistoryChart').replaceChildren();$('metricHistoryScroll').hidden=true;$('metricHistoryTitle').textContent=metric.nome+' · Histórico '+historyLabel;$('metricHistorySector').textContent=sectors(row).find(s=>s.id===sectorId)?.nome||sectorId;$('metricHistoryFormula').textContent=(metric.formula||'Mesma fórmula e base do relatório do setor; consolidação do período selecionado na API.')+' '+(metric.id==='diarias'?'Quanto menor, melhor.':metric.id==='ocs_complemento'?'Quanto maior, melhor.':['ca','mortalidade','idade','paradas','condenacao'].includes(metric.id)?'Quanto menor, melhor.':'Quanto maior, melhor.');$('metricHistoryStatus').textContent='Carregando histórico…';if(!historyDialog.open)historyDialog.showModal();try{const anchorKey=OverviewPeriods.leaves(chosenRows()).map(r=>r.chave).sort().at(-1)||row.chave,anchor=new Date(anchorKey+'T12:00:00Z'),first=new Date(anchor);
 let answers;
-if(historyMode==='mes'){
+if(historyMode==='ano'){
+ first.setUTCFullYear(2023,0,1);anchor.setUTCMonth(0,1);
+ const years=Array.from({length:anchor.getUTCFullYear()-2023+1},(_,i)=>2023+i);
+ answers=await Promise.all(years.map(year=>annualHistory(year,sectorId,historyController.signal)));
+}else if(historyMode==='mes'){
  anchor.setUTCDate(1);first.setUTCDate(1);first.setUTCMonth(mode==='ano'?0:first.getUTCMonth()-11);if(mode==='ano'){first.setUTCFullYear(Number(OverviewPeriods.values($('heatYear')).sort()[0]));anchor.setUTCMonth(11);}
  const years=(mode==='ano'?OverviewPeriods.values($('heatYear')).map(Number):[...new Set([first.getUTCFullYear(),anchor.getUTCFullYear()])]).filter(y=>y>=2023);
  answers=await Promise.all(years.map(year=>monthlyHistory(year,historyController.signal)));
@@ -100,13 +112,14 @@ if(historyMode==='mes'){
 }
 if(id!==historyGeneration||!historyDialog.open)return;
 const key=d=>d.toISOString().slice(0,10),periods=new Map(answers.flatMap(a=>a.periodos).map(p=>[p.chave,p]));
-const variableBirdTarget=metric.id==='aves_media'&&['pcp_10','pcp_111'].includes(sectorId);
+const variableBirdTarget=historyMode==='ano'||metric.id==='aves_media'&&['pcp_10','pcp_111'].includes(sectorId);
 const variableEggTarget=sectorId==='matrizes'&&metric.id==='producao_ovos',variableTarget=variableBirdTarget||variableEggTarget,targetName=variableEggTarget?'STD Produção de Ovos':'Meta';
 const labels=[],values=[],targets=[];
 for(let d=new Date(first);d<=anchor;){
  const r=periods.get(key(d)),m=r&&sectors(r).find(s=>s.id===sectorId)?.indicadores.find(m=>m.id===metric.id);
  let label;
- if(historyMode==='mes')label=key(d).slice(5,7)+'/'+key(d).slice(0,4);
+ if(historyMode==='ano')label=key(d).slice(0,4);
+ else if(historyMode==='mes')label=key(d).slice(5,7)+'/'+key(d).slice(0,4);
  else if(historyMode==='dia')label=key(d).split('-').reverse().join('/');
  else{
   const iso=new Date(d);iso.setUTCDate(iso.getUTCDate()+3-((iso.getUTCDay()+6)%7));
@@ -114,11 +127,12 @@ for(let d=new Date(first);d<=anchor;){
   label='SEM'+String(week).padStart(2,'0')+'/'+String(isoYear).slice(-2);
  }
  labels.push(label);values.push(m?.valor??null);targets.push(m?.valor!=null&&Number.isFinite(m?.meta)&&(variableEggTarget?m.meta>=0:m.meta>0)?m.meta:null);
- if(historyMode==='mes')d.setUTCMonth(d.getUTCMonth()+1);
+ if(historyMode==='ano')d.setUTCFullYear(d.getUTCFullYear()+1);
+ else if(historyMode==='mes')d.setUTCMonth(d.getUTCMonth()+1);
  else d.setUTCDate(d.getUTCDate()+(historyMode==='semana'?7:1));
 }
 const targetValues=targets.filter(Number.isFinite),targetMin=variableTarget?(targetValues.length?Math.min(...targetValues):null):metric.meta,targetMax=variableTarget?(targetValues.length?Math.max(...targetValues):null):metric.meta;
-const available=values.filter(v=>v!=null).length;$('metricHistoryStatus').textContent=available?(historyMode==='mes'?'':row.chave.slice(5,7)+'/'+row.chave.slice(0,4)+' · ')+labels[0]+' a '+labels.at(-1)+' · '+available+' '+periodName.toLowerCase()+' com dados':(metric.id==='velocidade'&&['pcp_1','pcp_2'].includes(sectorId)?'Velocidade por turno indisponível: a fonte não informa as horas trabalhadas de cada turno.':'Sem base disponível para este indicador no período.');historyChart=echarts.init($('metricHistoryChart'));const visiblePoints=Math.max(2,Math.floor((historyChart.getWidth()-(metric.unidade==='R$'?145:110))/105)),lastPoint=Math.max(0,labels.length-1),firstPoint=Math.max(0,labels.length-visiblePoints);historyChart.setOption({animationDuration:250,textStyle:{fontFamily:'Geist, Arial, sans-serif'},legend:{top:4,data:variableTarget?[metric.nome,targetName]:[metric.nome],textStyle:{fontSize:11,color:'#666'}},grid:{left:metric.unidade==='R$'?110:75,right:35,top:55,bottom:45},dataZoom:[{type:'inside',disabled:true,xAxisIndex:0,filterMode:'none',startValue:firstPoint,endValue:lastPoint}],tooltip:{trigger:'axis',valueFormatter:v=>v==null?'Sem dados':metric.unidade==='R$'?metricValue(metric,v):number(v,metric.decimais)+' '+metric.unidade},xAxis:{type:'category',data:labels,boundaryGap:true,axisLabel:{fontSize:12,interval:0,hideOverlap:false}},yAxis:{type:'value',scale:true,min:v=>Math.min(v.min,targetMin??v.min)-Math.max(v.max-v.min,Math.abs(targetMax??v.max??0)*.02)*.15,max:v=>Math.max(v.max,targetMax??v.max)+Math.max(v.max-v.min,Math.abs(targetMax??v.max??0)*.02)*.2,axisLabel:{fontSize:11,formatter:v=>metric.unidade==='R$'?metricValue(metric,v):number(v,Math.min(metric.decimais,2))+(metric.unidade==='%'?'%':'')},splitNumber:5,splitLine:{lineStyle:{color:'#e7e7e7'}}},series:[{name:metric.nome,type:'line',data:values,connectNulls:false,symbol:'circle',symbolSize:7,lineStyle:{color:'#7c1c2b',width:2},itemStyle:{color:'#7c1c2b'},label:{show:true,position:'top',fontSize:11,fontWeight:500,color:'#7c1c2b',backgroundColor:'#fff',padding:[2,4],distance:8,formatter:p=>p.value==null?'':metricValue(metric,p.value)},markLine:{symbol:'none',lineStyle:{color:'#ac8642',type:'dashed'},label:{formatter:'Meta '+(metric.unidade==='R$'?metricValue(metric,metric.meta):number(metric.meta,metric.decimais)),position:'insideEndTop'},data:variableTarget||metric.meta==null?[]:[{yAxis:metric.meta}]}},...(variableTarget?[{name:targetName,type:'line',data:targets,connectNulls:false,step:false,symbol:'circle',symbolSize:3,lineStyle:{color:'#ac8642',type:'dashed',width:1},itemStyle:{color:'#ac8642'},label:{show:true,position:'top',fontSize:11,fontWeight:500,color:'#ac8642',backgroundColor:'#fff',padding:[2,4],distance:8,formatter:p=>p.value==null?'':metricValue(metric,p.value)}}]:[])]});const scroll=$('metricHistoryScroll'),scrollSpan=Math.max(0,labels.length-visiblePoints);
+const available=values.filter(v=>v!=null).length;$('metricHistoryStatus').textContent=available?(['mes','ano'].includes(historyMode)?'':row.chave.slice(5,7)+'/'+row.chave.slice(0,4)+' · ')+labels[0]+' a '+labels.at(-1)+' · '+available+' '+periodName.toLowerCase()+' com dados':(metric.id==='velocidade'&&['pcp_1','pcp_2'].includes(sectorId)?'Velocidade por turno indisponível: a fonte não informa as horas trabalhadas de cada turno.':'Sem base disponível para este indicador no período.');historyChart=echarts.init($('metricHistoryChart'));const visiblePoints=Math.max(2,Math.floor((historyChart.getWidth()-(metric.unidade==='R$'?145:110))/105)),lastPoint=Math.max(0,labels.length-1),firstPoint=Math.max(0,labels.length-visiblePoints);historyChart.setOption({animationDuration:250,textStyle:{fontFamily:'Geist, Arial, sans-serif'},legend:{top:4,data:variableTarget?[metric.nome,targetName]:[metric.nome],textStyle:{fontSize:11,color:'#666'}},grid:{left:metric.unidade==='R$'?110:75,right:35,top:55,bottom:45},dataZoom:[{type:'inside',disabled:true,xAxisIndex:0,filterMode:'none',startValue:firstPoint,endValue:lastPoint}],tooltip:{trigger:'axis',valueFormatter:v=>v==null?'Sem dados':metric.unidade==='R$'?metricValue(metric,v):number(v,metric.decimais)+' '+metric.unidade},xAxis:{type:'category',data:labels,boundaryGap:true,axisLabel:{fontSize:12,interval:0,hideOverlap:false}},yAxis:{type:'value',scale:true,min:v=>Math.min(v.min,targetMin??v.min)-Math.max(v.max-v.min,Math.abs(targetMax??v.max??0)*.02)*.15,max:v=>Math.max(v.max,targetMax??v.max)+Math.max(v.max-v.min,Math.abs(targetMax??v.max??0)*.02)*.2,axisLabel:{fontSize:11,formatter:v=>metric.unidade==='R$'?metricValue(metric,v):number(v,Math.min(metric.decimais,2))+(metric.unidade==='%'?'%':'')},splitNumber:5,splitLine:{lineStyle:{color:'#e7e7e7'}}},series:[{name:metric.nome,type:'line',data:values,connectNulls:false,symbol:'circle',symbolSize:7,lineStyle:{color:'#7c1c2b',width:2},itemStyle:{color:'#7c1c2b'},label:{show:true,position:'top',fontSize:11,fontWeight:500,color:'#7c1c2b',backgroundColor:'#fff',padding:[2,4],distance:8,formatter:p=>p.value==null?'':metricValue(metric,p.value)},markLine:{symbol:'none',lineStyle:{color:'#ac8642',type:'dashed'},label:{formatter:'Meta '+(metric.unidade==='R$'?metricValue(metric,metric.meta):number(metric.meta,metric.decimais)),position:'insideEndTop'},data:variableTarget||metric.meta==null?[]:[{yAxis:metric.meta}]}},...(variableTarget?[{name:targetName,type:'line',data:targets,connectNulls:false,step:false,symbol:'circle',symbolSize:3,lineStyle:{color:'#ac8642',type:'dashed',width:1},itemStyle:{color:'#ac8642'},label:{show:true,position:'top',fontSize:11,fontWeight:500,color:'#ac8642',backgroundColor:'#fff',padding:[2,4],distance:8,formatter:p=>p.value==null?'':metricValue(metric,p.value)}}]:[])]});const scroll=$('metricHistoryScroll'),scrollSpan=Math.max(0,labels.length-visiblePoints);
 scroll.hidden=scrollSpan===0;scroll.style.marginLeft=metric.unidade==='R$'?'110px':'';
 if(scrollSpan){
  scroll.firstElementChild.style.width=(scroll.clientWidth*labels.length/visiblePoints)+'px';
@@ -154,7 +168,7 @@ function renderProgress(id){
 function selectionWindow(){
  const cutoff=referenceDay.toISOString().slice(0,10),scopes=queryPlan();
  const ranges=scopes.map(scope=>{
-  const yearly=scope.mapa_calor==='mes'||scope.mapa_calor==='semana',year=Number(scope.ano),month=yearly?1:Number(scope.mes);
+  const yearly=scope.mapa_calor==='ano'||scope.mapa_calor==='mes'||scope.mapa_calor==='semana',year=Number(scope.ano),month=yearly?1:Number(scope.mes);
   const inicio=scope.ano+'-'+String(month).padStart(2,'0')+'-01',last=yearly?scope.ano+'-12-31':new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
   return {inicio,fim:last<cutoff?last:cutoff};
  });
@@ -163,7 +177,7 @@ function selectionWindow(){
 function queryPlan(){
  const years=OverviewPeriods.values($('heatYear')),months=OverviewPeriods.values($('heatMonth')),plan=[];
  for(const year of years){
-  if(mode==='ano'||mode==='semana')plan.push({mapa_calor:mode==='ano'?'mes':'semana',ano:year,mes:'1'});
+  if(mode==='ano'||mode==='semana')plan.push({mapa_calor:mode==='ano'?'ano':'semana',ano:year,mes:'1'});
   else for(const month of months)plan.push({mapa_calor:mode,ano:year,mes:month});
  }
  return plan;
@@ -212,4 +226,4 @@ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
 };
 $('heatPeriod').onchange=()=>{if(!window.PortalFilterUI?.defer(()=>selectPeriod(),1))selectPeriod();};
 $('heatYear').onchange=load;$('heatMonth').onchange=load;
-$('heatRefresh').onclick=()=>{OverviewMixing.invalidate();OverviewFactory.invalidate();load();};load();})();
+$('heatRefresh').onclick=()=>{historyCache.clear();OverviewMixing.invalidate();OverviewFactory.invalidate();load();};load();})();

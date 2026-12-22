@@ -27,7 +27,7 @@ def day(v):
     return None
 
 def period(d,mode):
-    return d if mode=='dia' else d-timedelta(days=d.weekday()) if mode=='semana' else d.replace(day=1)
+    return d.replace(month=1,day=1) if mode=='ano' else d if mode=='dia' else d-timedelta(days=d.weekday()) if mode=='semana' else d.replace(day=1)
 
 def ratio(rows,num,den):
     valid=[(numeric(r.get(num)),numeric(r.get(den)))for r in rows]

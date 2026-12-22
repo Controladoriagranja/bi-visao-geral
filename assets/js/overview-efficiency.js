@@ -7,6 +7,7 @@ window.OverviewEfficiency=(()=>{
   const endpoint='/api/pcp/comparativo/eficiencia-abate',target=98;
   const units={pcp_10:'10',pcp_111:'111'};
   function periodKey(day,view){
+    if(view==='ano')return day.slice(0,4)+'-01-01';
     if(view==='dia')return day;
     if(view==='semana'){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);}
     return day.slice(0,7)+'-01';

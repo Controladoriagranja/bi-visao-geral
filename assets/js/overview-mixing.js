@@ -77,6 +77,7 @@ window.OverviewMixing=(()=>{
   })();pending.set(key,job);return job.promise;
  }
  function historyRange(key,mode,cutoff){
+  if(mode==='ano'){const end=key.slice(0,4)+'-12-31';return {inicio:'2023-01-01',fim:cutoff&&cutoff<end?cutoff:end,group:'ano'};}
   const monthly=mode==='corrente'||mode==='mes'||mode==='ano',anchor=new Date(key+'T12:00:00Z'),first=new Date(anchor),last=new Date(anchor);
   if(monthly){first.setUTCDate(1);first.setUTCMonth(mode==='ano'?0:first.getUTCMonth()-11);last.setUTCDate(1);}
   else{first.setUTCDate(1);last.setUTCMonth(last.getUTCMonth()+1,0);if(mode==='semana')first.setUTCDate(first.getUTCDate()-(first.getUTCDay()+6)%7);}
@@ -84,11 +85,11 @@ window.OverviewMixing=(()=>{
   return {inicio:first.toISOString().slice(0,10),fim:monthly?range(key,mode==='ano'?'ano':'mes',cutoff).fim:last.toISOString().slice(0,10),group:monthly?'mes':mode};
  }
  function history(periods,key,mode,cutoff){
-  const period=historyRange(key,mode,cutoff),monthly=period.group==='mes',points=[],first=new Date(period.inicio+'T12:00:00Z'),last=new Date(period.fim+'T12:00:00Z'),found=new Map(periods.map(p=>[p.chave,p.eficiencia_mistura]));
+  const period=historyRange(key,mode,cutoff),annual=period.group==='ano',monthly=period.group==='mes',points=[],first=new Date(period.inicio+'T12:00:00Z'),last=new Date(period.fim+'T12:00:00Z'),found=new Map(periods.map(p=>[p.chave,p.eficiencia_mistura]));
   for(let d=new Date(first);d<=last;){const day=d.toISOString().slice(0,10);if(cutoff&&day>cutoff)break;
    const mix=found.get(day)||empty();
-   points.push({key:day,label:monthly?day.slice(5,7)+'/'+day.slice(0,4):day.split('-').reverse().join('/'),...mix});
-   if(monthly)d.setUTCMonth(d.getUTCMonth()+1);else d.setUTCDate(d.getUTCDate()+(mode==='semana'?7:1));
+   points.push({key:day,label:annual?day.slice(0,4):monthly?day.slice(5,7)+'/'+day.slice(0,4):day.split('-').reverse().join('/'),...mix});
+   if(annual)d.setUTCFullYear(d.getUTCFullYear()+1);else if(monthly)d.setUTCMonth(d.getUTCMonth()+1);else d.setUTCDate(d.getUTCDate()+(mode==='semana'?7:1));
   }
   return points;
  }
@@ -97,13 +98,19 @@ window.OverviewMixing=(()=>{
   const dialog=document.createElement('dialog');dialog.className='heat-history-dialog';
   dialog.innerHTML='<header><div><h2>Eficiência de Dosagem · Histórico</h2><p>Fábrica de Ração</p></div><div><a class="button">Ir para indicador →</a> <button type="button">Fechar</button></div></header><div class="heat-chart-body"><p class="mix-history-status"></p><div class="mix-history-chart" style="height:340px;width:100%"></div><p>Ordens aprovadas ÷ ordens totais × 100. Períodos sem ordens ficam sem dados.</p></div>';
   const destination='https://controladoriagranja.github.io/bi-fabrica-racao/producao-formula-realizado.html?'+new URLSearchParams({origem:'visao-geral',data_inicio:period.inicio,data_fim:period.fim});
+  if(context.mode==='ano')dialog.querySelector('h2').textContent='Eficiência de Dosagem · Histórico anual';
   dialog.querySelector('a').href=OverviewNavigation.link(destination);
   dialog.querySelector('button').onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
   const resize=()=>chart?.resize();dialog.onclose=()=>{historyRequest.abort();chart?.dispose();chart=null;window.removeEventListener('resize',resize);dialog.remove();};
   document.body.append(dialog);dialog.showModal();
   dialog.querySelector('.mix-history-status').textContent='Carregando histórico…';
   try{
-  const result=await query(historyPeriod,{group:historyPeriod.group,signal:historyRequest.signal});if(!dialog.isConnected||!dialog.open)return;
+  let result;
+  if(context.mode==='ano'){
+   const years=Array.from({length:Number(context.key.slice(0,4))-2023+1},(_,i)=>2023+i);
+   const periods=await OverviewPeriods.mapLimit(years,2,async year=>{const period=range(year+'-01-01','ano',context.cutoff);const answer=await query(period,{signal:historyRequest.signal});return {chave:year+'-01-01',eficiencia_mistura:answer.summary.eficiencia_mistura};});
+   result={periodos:periods};
+  }else result=await query(historyPeriod,{group:historyPeriod.group,signal:historyRequest.signal});if(!dialog.isConnected||!dialog.open)return;
   const points=history(result.periodos,context.key,context.mode,context.cutoff);
   dialog.querySelector('.mix-history-status').textContent=points.some(p=>p.value!=null)?'Histórico do período selecionado':'Sem ordens disponíveis no período selecionado.';
   chart=echarts.init(dialog.querySelector('.mix-history-chart'));

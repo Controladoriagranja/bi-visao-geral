@@ -11,7 +11,7 @@ GROUP BY 1 ORDER BY 1
 
 def consultar_diarias(banco, start, end, mode):
     granularity = {'corrente': 'month', 'mes': 'month',
-                   'semana': 'week', 'dia': 'day'}[mode]
+                   'semana': 'week', 'dia': 'day', 'ano': 'year'}[mode]
     if start > end:
         return {}
     with banco() as connection:

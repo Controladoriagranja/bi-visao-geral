@@ -7,7 +7,8 @@ window.OverviewPeriods=(()=>{
  function bounds(row,mode,cutoff,start){
   if(row.intervalos)return row.intervalos;cutoff=row.consulta_fim||cutoff;start=row.consulta_inicio||start;
   const d=new Date(row.chave+'T12:00:00Z');let end=row.chave;
-  if(mode==='corrente'||mode==='mes'||mode==='ano')end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).toISOString().slice(0,10);
+  if(mode==='ano')end=d.getUTCFullYear()+'-12-31';
+  else if(mode==='corrente'||mode==='mes')end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).toISOString().slice(0,10);
   else if(mode==='semana'){d.setUTCDate(d.getUTCDate()+6);end=d.toISOString().slice(0,10);}
   return [{inicio:start&&start>row.chave?start:row.chave,fim:cutoff&&cutoff<end?cutoff:end}];
  }
@@ -35,28 +36,17 @@ window.OverviewPeriods=(()=>{
   if(mode==='corrente'&&payload.consultas?.length){
    return payload.consultas.map(scope=>{const key=scope.ano+'-'+String(scope.mes).padStart(2,'0')+'-01';return indexed.get(key)||{chave:key,rotulo:key.slice(5,7)+'/'+key.slice(0,4),setores:[],media_periodos:true};}).sort((a,b)=>a.chave.localeCompare(b.chave));
   }
-  if(mode!=='ano')return payload.periodos;
-  const years=new Map();for(const row of payload.periodos){const year=row.chave.slice(0,4);if(!years.has(year))years.set(year,[]);years.get(year).push(row);}
-  if(payload.consultas?.length){
-   for(const scope of payload.consultas){
-    const year=scope.ano,rows=[];
-    for(let month=1;month<=12;month++){
-     const key=year+'-'+String(month).padStart(2,'0')+'-01';if(key>payload.fim)continue;
-     rows.push(indexed.get(key)||{chave:key,rotulo:key.slice(5,7)+'/'+year,setores:[],consulta_inicio:year+'-01-01',consulta_fim:payload.fim});
-    }
-    years.set(year,rows);
-   }
-  }
-  return [...years].sort().filter(([,rows])=>rows.length).map(([year,rows])=>({...aggregate(rows,year),chave:year+'-01-01'}));
+  return payload.periodos;
  }
  function selected(payload,mode,keys){const wanted=new Set(keys);return options(payload,mode).filter(row=>wanted.has(row.chave));}
  function leaves(rows){return rows.flatMap(r=>r.periodos_origem?leaves(r.periodos_origem):[r]);}
  function averageRows(rows,getValue){return mean(rows.map(row=>row.periodos_origem?averageRows(row.periodos_origem,getValue):getValue(row)));}
+ async function mapLimit(items,limit,task){const result=new Array(items.length);let next=0;async function worker(){while(next<items.length){const i=next++;result[i]=await task(items[i],i);}}await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));return result;}
  function merge(answers){
   const first=answers[0];if(!first)return null;
   const periods=new Map();for(const answer of answers)for(const row of answer.periodos||[]){const old=periods.get(row.chave);if(!old){periods.set(row.chave,{...row,consulta_inicio:answer.inicio,consulta_fim:answer.fim,setores:[...(row.setores||[])]});continue;}const sectors=new Map(old.setores.map(s=>[s.id,s]));for(const s of row.setores||[])sectors.set(s.id,s);old.setores=[...sectors.values()];old.lotes=Math.max(old.lotes||0,row.lotes||0);}
   const times=answers.map(a=>a.atualizado_em).filter(Boolean).sort(),costs=answers.map(a=>a.custos_fabrica_racao).find(a=>a?.length)||[];
   return {...first,inicio:answers.map(a=>a.inicio).sort()[0],fim:answers.map(a=>a.fim).sort().at(-1),atualizado_em:times.at(-1)||null,periodos:[...periods.values()].sort((a,b)=>a.chave.localeCompare(b.chave)),custos_fabrica_racao:costs,indisponibilidades:answers.flatMap(a=>a.indisponibilidades||[])};
  }
- return Object.freeze({mean,values,select,bounds,grade,aggregate,options,selected,leaves,averageRows,merge});
+ return Object.freeze({mean,values,select,bounds,grade,aggregate,options,selected,leaves,averageRows,mapLimit,merge});
 })();

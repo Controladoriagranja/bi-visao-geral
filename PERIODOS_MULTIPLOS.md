@@ -1,3 +1,5 @@
+> Documento histórico: a seleção múltipla foi retirada e o cálculo anual foi corrigido. A regra atual está em [ANUAL_FORMULAS.md](ANUAL_FORMULAS.md).
+
 # Períodos múltiplos e carregamento por setor
 
 ## Comportamento

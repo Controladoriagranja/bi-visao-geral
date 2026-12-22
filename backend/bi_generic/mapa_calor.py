@@ -45,7 +45,7 @@ def heatmap_response(bi,request,banco):
     today=datetime.now(ZoneInfo('America/Sao_Paulo')).date();cutoff=today-timedelta(days=1);mode=request.query_params.get('mapa_calor','corrente')
     etapa=request.query_params.get('etapa','completa')
     if etapa not in {'completa','producao_frango','pcp','matrizes','logistica','fabrica'}:raise HTTPException(422,'Etapa inválida.')
-    if mode not in {'corrente','dia','semana','mes'}:raise HTTPException(422,'Visão inválida.')
+    if mode not in {'corrente','dia','semana','mes','ano'}:raise HTTPException(422,'Visão inválida.')
     try:year=int(request.query_params.get('ano',cutoff.year));month=int(request.query_params.get('mes',cutoff.month))
     except (ValueError,TypeError):raise HTTPException(422,'Período inválido.')from None
     if not 2023<=year<=today.year or not 1<=month<=12:raise HTTPException(422,'Período inválido.')
@@ -64,14 +64,14 @@ def heatmap_response(bi,request,banco):
             return fallback
     cfg=BI_REGISTRY['zootecnico'];parts,args=condicoes(cfg,{},data_inicio=start,data_fim=end);table=mortality_source(cfg,selections={},start=start,end=end)
     metrics=sql.SQL(', ').join(sql.SQL('{} AS {}').format(metrica_expr(cfg['metrics'][key]),sql.Identifier(key))for key,*_ in METRICS)
-    period=sql.SQL("date_trunc({},data_abate)::date").format(sql.Literal({'corrente':'month','dia':'day','semana':'week','mes':'month'}[mode]))
+    period=sql.SQL("date_trunc({},data_abate)::date").format(sql.Literal({'corrente':'month','dia':'day','semana':'week','mes':'month','ano':'year'}[mode]))
     query=sql.SQL('WITH heatmap_source AS MATERIALIZED (SELECT * FROM {table}{where}) SELECT {period} periodo,count(*) lotes,max(carregado_em) atualizado_em,{metrics} FROM heatmap_source GROUP BY 1 ORDER BY 1').format(table=table,where=where_sql(parts),period=period,metrics=metrics)
     def production_rows():
         with banco()as c:return c.execute(query,args).fetchall()
     rows=load_sector('Produção de Frango',production_rows,[]) if etapa in {'completa','producao_frango'} else []
     periods=[]
     for row in rows:
-        d=row['periodo'];iso=d.isocalendar();label=d.strftime('%d/%m/%Y')if mode=='dia'else f'SEM{iso.week:02d}/{str(iso.year)[-2:]}'if mode=='semana'else d.strftime('%m/%Y')
+        d=row['periodo'];iso=d.isocalendar();label=d.strftime('%d/%m/%Y')if mode=='dia'else f'SEM{iso.week:02d}/{str(iso.year)[-2:]}'if mode=='semana'else str(d.year)if mode=='ano'else d.strftime('%m/%Y')
         periods.append({'chave':d.isoformat(),'rotulo':label,'lotes':row['lotes'],'indicadores':[{'id':key,'nome':name,'meta':float(target),'unidade':unit,'decimais':decimals,**grade(row[key],target,key in {'ca','mortalidade','idade'})}for key,name,target,unit,decimals in METRICS]})
     from .mapa_calor_pcp import pcp_sectors
     pcp,pcp_latest=load_sector('PCP',lambda:pcp_sectors(banco,start,end,mode,grade),({},None)) if etapa in {'completa','pcp'} else ({},None)
@@ -85,7 +85,7 @@ def heatmap_response(bi,request,banco):
     indexed={date.fromisoformat(p['chave']):p for p in periods}
     for day in set(pcp)|set(matrizes)|set(logistics):
         if day not in indexed:
-            iso=day.isocalendar();label=day.strftime('%d/%m/%Y')if mode=='dia'else f'SEM{iso.week:02d}/{str(iso.year)[-2:]}'if mode=='semana'else day.strftime('%m/%Y')
+            iso=day.isocalendar();label=day.strftime('%d/%m/%Y')if mode=='dia'else f'SEM{iso.week:02d}/{str(iso.year)[-2:]}'if mode=='semana'else str(day.year)if mode=='ano'else day.strftime('%m/%Y')
             indexed[day]={'chave':day.isoformat(),'rotulo':label,'lotes':0,'indicadores':[{'id':key,'nome':name,'meta':float(target),'unidade':unit,'decimais':decimals,**grade(None,target,key in {'ca','mortalidade','idade'})}for key,name,target,unit,decimals in METRICS]}
     for day,p in indexed.items():
         p['setores']=[{'id':'producao_frango','nome':'Produção de Frango','lotes':p['lotes'],'indicadores':p['indicadores']},*pcp.get(day,[]),*matrizes.get(day,[]),*logistics.get(day,[])]

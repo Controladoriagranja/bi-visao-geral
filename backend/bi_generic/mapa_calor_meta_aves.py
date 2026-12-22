@@ -47,7 +47,7 @@ def meta_media_calendario(company, period, mode, start, end, heads, shifts, targ
     Uma referência obrigatória ausente invalida a meta, sem soma parcial.
     """
     first = max(start, period)
-    last = (period if mode == 'dia' else period + timedelta(days=6)
+    last = (period.replace(month=12,day=31) if mode == 'ano' else period if mode == 'dia' else period + timedelta(days=6)
             if mode == 'semana' else
             (period.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1))
     last = min(end, last)

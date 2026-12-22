@@ -18,6 +18,7 @@ class Request:
 
 ROOT=Path(__file__).resolve().parents[1]
 calls=[]
+queries=[]
 def stub(name, **values):
     module=types.ModuleType(name)
     module.__dict__.update(values)
@@ -48,14 +49,14 @@ class FixedDateTime(datetime):
     def now(cls,tz=None):return datetime(2026,12,22,12,tzinfo=timezone.utc)
 module.datetime=FixedDateTime
 class Connection:
-    def execute(self,*args):calls.append('producao_frango');return self
-    def fetchall(self):return [{'periodo':date(2026,12,1),'lotes':1,'atualizado_em':None,'ca':1.7,'mortalidade':4,'peso_medio':3,'idade':44,'gmd':66}]
+    def execute(self,*args):calls.append('producao_frango');queries.append(args[0].as_string());return self
+    def fetchall(self):return [{'periodo':date(2026,1,1) if "'year'" in queries[-1] else date(2026,12,1),'lotes':1,'atualizado_em':None,'ca':1.7,'mortalidade':4,'peso_medio':3,'idade':44,'gmd':66}]
 @contextmanager
 def banco():yield Connection()
 class Phases(unittest.TestCase):
     def setUp(self):calls.clear();module._CACHE.clear()
-    def get(self,stage=None):
-        query='mapa_calor=corrente&ano=2026&mes=12'+('&etapa='+stage if stage else '')
+    def get(self,stage=None,mode='corrente'):
+        query='mapa_calor='+mode+'&ano=2026&mes=12'+('&etapa='+stage if stage else '')
         return module.heatmap_response('zootecnico',Request({'type':'http','query_string':query.encode()}),banco)
     def test_each_stage_isolated(self):
         for stage in ['producao_frango','pcp','matrizes','logistica','fabrica']:
@@ -67,6 +68,13 @@ class Phases(unittest.TestCase):
         self.get('pcp');calls.clear();answer=self.get();self.assertEqual(set(calls),{'producao_frango','pcp','matrizes','logistica','fabrica'})
         self.assertEqual(len(answer['periodos'][0]['setores']),4)
         calls.clear();self.get('pcp');self.assertEqual(calls,[])
+    def test_annual_uses_year_in_sql_and_keeps_cutoff(self):
+        answer=self.get('producao_frango','ano')
+        self.assertEqual(answer['inicio'],'2026-01-01')
+        self.assertEqual(answer['fim'],'2026-12-21')
+        self.assertEqual(answer['periodos'][0]['chave'],'2026-01-01')
+        self.assertEqual(answer['periodos'][0]['rotulo'],'2026')
+        self.assertIn("date_trunc('year'",queries[-1])
     def test_invalid_phase(self):
         with self.assertRaises(HTTPException) as error:self.get('unknown')
         self.assertEqual(error.exception.status_code,422)

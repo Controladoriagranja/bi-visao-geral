@@ -24,7 +24,7 @@ GROUP BY c.periodo ORDER BY c.periodo
 
 def consultar_complementos(banco, start, end, mode):
     granularity = {'corrente': 'month', 'mes': 'month',
-                   'semana': 'week', 'dia': 'day'}[mode]
+                   'semana': 'week', 'dia': 'day', 'ano': 'year'}[mode]
     start = max(start, date(2026, 1, 1))
     if start > end:
         return {}
