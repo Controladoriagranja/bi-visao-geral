@@ -10,6 +10,10 @@ from pathlib import Path
 import sys
 import types
 import unittest
+import json
+import math
+import re
+from datetime import time
 from zipfile import ZipFile
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -53,6 +57,26 @@ class DecimalAdapter(unittest.TestCase):
         fixed=self.adapter._cirurgico_rows(rows,'peso_liquido_mov')
         self.assertEqual(fixed,[{'peso_liquido_mov':None},{'peso_liquido_mov':0.0},{'peso_liquido_mov':12.5}]);self.assertEqual(rows,before)
         self.assertIsInstance(rows[1]['peso_liquido_mov'],Decimal)
+
+    def test_official_efficiency_and_classification_without_stubs(self):
+        archive=Path(r'C:\Users\vchaves\Documents\GitHub\portal-bi-granjabrasilia\integrations\zootecnico\carga-local\correcao-anual-pcp-20261222\api_zootecnico_corrigida.zip')
+        with ZipFile(archive) as z:
+            source=z.read('api_zootecnico/pcp_comparativo.py').decode().replace('\r\r\n','\n')
+            tree=ast.parse(source)
+            metadata=json.loads(z.read('api_zootecnico/pcp_classificacao.json').decode('utf-8-sig'))
+            mix=next(ast.literal_eval(node.value) for node in tree.body if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='MIX_FAMILIAS' for t in node.targets))
+            capacity={};exec(compile(z.read('api_zootecnico/pcp_eficiencia_capacidade.py').decode().replace('\r\r\n','\n'),'official_capacity','exec'),capacity)
+        names={'empresa','texto','codigo','semana','key','numeros','selecionados','horario_tara','cadastro_codigos','calcular_cirurgico','calcular_eficiencia'}
+        env={'EMPRESAS':{'10':'Ave Nova','111':'Real Alimentos'},'META':metadata,'MIX_FAMILIAS':mix,'TRANSLATION':str.maketrans('ÁÀÂÃÉÊÍÓÔÕÚÜÇ','AAAAEEIOOOUUC'),'defaultdict':defaultdict,'date':date,'datetime':datetime,'re':re,'math':math,'limite_dados':lambda:date(2026,12,21),'HTTPException':Exception,'aplicar_formula_capacidade':capacity['aplicar_formula_capacidade']}
+        functions=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name in names]
+        exec(compile(ast.Module(body=functions,type_ignores=[]),'official_functions','exec'),env)
+        official=env['calcular_cirurgico'](self.adapter._cirurgico_rows(self.daily,'quantidade'),self.adapter._cirurgico_rows(self.shifts,'quantidade'),[],[],agrupar_ano=True)
+        self.assertAlmostEqual(official['anual'][0]['valores']['111'][13],590/1100)
+        heads=[{'data':date(2026,1,2),'empresa':name,'secao':'Abate - Total','descricao':description,'quantidade':Decimal(value)} for name in ['Ave Nova','Real Alimentos'] for description,value in [('Cabeças',100),('Mortos Transporte (Cab)',0)]]
+        weighings=[{'data_abate':date(2026,1,2),'empresa':name,'dt_tara':date(2026,1,2),'hr_tara':time(18),'pesagem':Decimal(1)} for name in ['Ave Nova','Real Alimentos']]
+        efficiency=env['calcular_eficiencia'](heads,weighings,date(2026,1,1),date(2026,12,21))
+        self.assertEqual(len(efficiency['dias']),2)
+        self.assertTrue(all(r['capacidade_nominal_aves']>0 for r in efficiency['dias']))
 
     def test_adapter_returns_both_annual_panels_with_weighted_yield(self):
         daily,shifts=self.daily,self.shifts;before=deepcopy((daily,shifts))
