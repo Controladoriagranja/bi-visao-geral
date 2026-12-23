@@ -292,7 +292,7 @@ body[data-page="mapa-calor"] .page-header p{margin:4px 0;font-size:12px}
 .heat-factory .heat-mixing>.heat-tile .heat-deviation{position:static;grid-column:1;grid-row:4;align-self:end;margin:0;padding:1px 3px;font-size:8px;line-height:10px;white-space:nowrap}
 .heat-factory .heat-mixing>.heat-tile .heat-situation{grid-column:2;grid-row:4;align-self:end;font-size:8px;line-height:12px}
 @media(min-width:1001px){
- .heat-map:has(.heat-sector-stack){grid-template-columns:repeat(5,minmax(0,1fr))}
+ .heat-map:has(.heat-sector-stack),.heat-map:has(>.heat-factory){grid-template-columns:repeat(5,minmax(0,1fr))}
  .heat-sector-stack{contain:size;min-height:0}
  .heat-sector-stack>.heat-sector[data-sector="logistica"]{flex:none}
  .heat-sector[data-sector="logistica"] .heat-sector-map .heat-tile{min-height:185px;height:185px}

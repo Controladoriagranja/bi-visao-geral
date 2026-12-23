@@ -29,13 +29,20 @@ def day(v):
 def period(d,mode):
     return d.replace(month=1,day=1) if mode=='ano' else d if mode=='dia' else d-timedelta(days=d.weekday()) if mode=='semana' else d.replace(day=1)
 
-def ratio(rows,num,den):
-    valid=[(numeric(r.get(num)),numeric(r.get(den)))for r in rows]
+def annual_numeric(value):
+    # PostgreSQL numerics are already numbers. Only text may contain thousands separators.
+    if isinstance(value, (Decimal, int, float)) and not isinstance(value, bool):
+        number = Decimal(str(value))
+        return number if number.is_finite() else None
+    return numeric(value)
+
+def ratio(rows,num,den,parse=numeric):
+    valid=[(parse(r.get(num)),parse(r.get(den)))for r in rows]
     valid=[(a,b)for a,b in valid if a is not None and b is not None and b>0]
     return sum((a for a,b in valid),Decimal(0))/sum((b for a,b in valid),Decimal(0))*100 if valid else None
 
-def weighted(rows,key,weight):
-    valid=[(numeric(r.get(key)),numeric(r.get(weight)))for r in rows]
+def weighted(rows,key,weight,parse=numeric):
+    valid=[(parse(r.get(key)),parse(r.get(weight)))for r in rows]
     valid=[(a,b)for a,b in valid if a is not None and b is not None and b>0]
     return sum((a*b for a,b in valid),Decimal(0))/sum((b for a,b in valid),Decimal(0)) if valid else None
 
@@ -62,7 +69,10 @@ def matrizes_sectors(banco,start,end,mode,grade):
         for ident,name,table,num,den,std,formula in [
             ('eclosao','% Eclosão','eclosao','nascidos','quantid','eclosao_std','SUM(nascidos) ÷ SUM(quantid) × 100; STD ponderado pelos ovos incubados.'),
             ('producao_ovos','% Produção de Ovos','granja','prod_real_pct','saldo_femeas','prod_std_pct','Produção: SUM(prod_real_pct × saldo_femeas) ÷ SUM(saldo_femeas válido). STD: SUM(prod_std_pct × saldo_femeas) ÷ SUM(saldo_femeas válido). Média ponderada pelo saldo de fêmeas; mesma regra de SOMARPRODUTO / SOMA.')]:
-            rows=tables.get(table,[]);value=weighted(rows,num,den) if ident=='producao_ovos' else ratio(rows,num,den);target=weighted(rows,std,den)
+            rows=tables.get(table,[])
+            parse=annual_numeric if mode=='ano' else numeric
+            value=weighted(rows,num,den,parse) if ident=='producao_ovos' else ratio(rows,num,den,parse)
+            target=weighted(rows,std,den,parse)
             status=grade(value,target)if target is not None and target>0 else {'valor':float(value)if value is not None else None,'desvio':None,'cor':'sem-dados','situacao':'Sem meta disponível','direcao':'maior'}
             values.append({'id':ident,'nome':name,'meta':float(target)if target is not None else None,'unidade':'%','decimais':2,'formula':formula,**status})
         rows=tables.get('incubacao',[]);total=Decimal(0);inside=Decimal(0);ambiguous=0
